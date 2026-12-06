@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 반 요리사</title>
+<!-- 웹폰트(Jua, Gowun Dodum): 인터넷이 없으면 시스템 둥근 고딕으로 자동 대체됩니다. 앱은 폰트 없이도 동작합니다. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 가기</a>
+<header id="topbar" class="topbar">
+  <button id="btnHome" class="btn bar-btn" type="button" aria-label="처음으로"><span aria-hidden="true">🏠</span><span class="bar-txt">처음으로</span></button>
+  <ol id="progress" class="stepbar" role="progressbar" aria-label="요리 단계" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1" hidden></ol>
+  <div class="bar-right">
+    <button id="btnListen" class="btn bar-btn" type="button" aria-label="다시 듣기"><span aria-hidden="true">🔊</span><span class="bar-txt">다시 듣기</span><span id="listenWarn" class="warn-mark" aria-hidden="true" hidden>⚠️</span></button>
+    <button id="btnHint" class="btn bar-btn" type="button" aria-label="힌트"><span aria-hidden="true">💡</span><span class="bar-txt">힌트</span></button>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="live" class="sr-only" aria-live="polite" role="status"></div>
+<div id="confetti" aria-hidden="true"></div>
+<div id="fatal" hidden></div>
+<script src="js/recipes.js" defer></script>
+<script src="js/texts.js" defer></script>
+<script src="js/art.js" defer></script>
+<script src="js/rules.js" defer></script>
+<script src="js/storage.js" defer></script>
+<script src="js/library.js" defer></script>
+<script src="js/sound.js" defer></script>
+<script src="js/speech.js" defer></script>
+<script src="js/engine.js" defer></script>
+<script src="js/screens.js" defer></script>
+<script src="js/editor.js" defer></script>
+<script src="js/packs.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>

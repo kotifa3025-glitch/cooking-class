@@ -1,0 +1,102 @@
+/* screens.css - 화면별 */
+.stepbar { display: flex; gap: .6rem; list-style: none; margin: 0; padding: 0; align-items: center; }
+.stepbar li { min-width: 2.4rem; height: 2.4rem; padding: 0 .4rem; display: flex; align-items: center; justify-content: center; border-radius: 1.2rem; border: 3px solid var(--line); background: #fff; font-size: .85rem; }
+.stepbar li.cur { background: var(--btn); border-color: var(--btn); color: #fff; }
+.stepbar li.past { background: #EEF6F0; border-color: var(--ok); }
+
+.start { text-align: center; }
+.start .opts { display: flex; gap: var(--gap); justify-content: center; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.start h1 { font-size: 2.6rem; margin: 1.2rem 0 .5rem; }
+.start .hello { font-size: 1.2rem; }
+.start input { font: inherit; font-size: 1.3rem; min-height: 4rem; width: min(22rem, 90%); padding: .4rem 1rem; border: 3px solid var(--line); border-radius: var(--radius); text-align: center; background: #fff; color: var(--ink); }
+.start .note { color: var(--ink2); font-size: .8rem; margin: .5rem 0 1.2rem; }
+.start .teacher-link { margin-top: 2.5rem; }
+.dataerr { background: var(--warn); border: 3px solid var(--glow-line); border-radius: var(--radius); padding: .5rem 1rem; margin: .5rem auto; max-width: 34rem; font-size: .85rem; }
+
+.select .wish { background: #fff; border: 3px solid #E7D9BC; border-radius: var(--radius); padding: .8rem 1rem; margin: 1.5rem auto 1rem; max-width: 40rem; }
+.select .wish-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; }
+.select .wish h2 { font-size: 1.1rem; margin: 0; }
+.select .wish-row { display: flex; gap: var(--gap); margin-top: .6rem; flex-wrap: wrap; }
+.select .wish input { flex: 1 1 12rem; min-width: 0; font: inherit; font-size: 1.2rem; min-height: 4rem; padding: .4rem 1rem; border: 3px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); }
+.select .wish .btn { min-height: 4rem; }
+.select .wish-msg { min-height: 1.5rem; margin: .5rem 0 0; font-size: 1rem; color: var(--ink2); }
+.teacher .wish-list { list-style: none; padding: 0; margin: .5rem 0; }
+.teacher .wish-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); min-height: 3rem; border-bottom: 1px solid #E7D9BC; font-size: 1rem; }
+.record .wishlist h2 { font-size: .9rem; margin: 0 0 .2rem; }
+.record .wishlist p { margin: 0; font-size: .85rem; }
+.select h1 { font-size: 1.8rem; text-align: center; margin: .5rem 0; }
+.select .prog { display: flex; align-items: center; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1rem; font-size: 1rem; }
+.prog .bar { width: 14rem; height: 1.2rem; border: 3px solid var(--line); border-radius: .8rem; background: #fff; overflow: hidden; }
+.prog .bar > i { display: block; height: 100%; background: var(--ok); }
+.dish { min-height: 10rem; border-radius: var(--radius); }
+.dish .emo { font-size: 3.6rem; }
+.dish .lbl { font-size: 1.15rem; }
+.dish .stamp { position: absolute; right: .5rem; top: .3rem; font-size: 1.6rem; }
+.dish.c0 { background: var(--pastel1); } .dish.c1 { background: var(--pastel2); } .dish.c2 { background: var(--pastel3); } .dish.c3 { background: var(--pastel4); }
+.dish.done::after { content: none; }
+.dish .tag { font-size: .75rem; color: var(--ink); }
+.adult { text-align: center; margin-top: 1.5rem; font-size: .9rem; }
+
+.act { display: block; }
+.stage { display: flex; flex-direction: column; align-items: center; gap: .5rem; margin: .5rem auto 1rem; min-height: 8rem; }
+.big { font-size: 4.5rem; line-height: 1.2; }
+.target { background: #fff; border: 3px solid var(--line); border-radius: var(--radius); min-width: 8rem; min-height: 8rem; padding: .5rem 1.5rem; }
+.target .big { font-size: 4rem; }
+.hintline { text-align: center; font-size: 1.1rem; margin: .2rem 0 .8rem; }
+.tools.dim .card:not(.sel) { opacity: .45; }
+.tools .card.sel { border-color: var(--btn); background: var(--pastel3); }
+.dots { display: flex; gap: .5rem; justify-content: center; font-size: 1.2rem; margin: .5rem 0; }
+
+.dock { position: sticky; bottom: 0; z-index: 5; background: var(--bg); border-top: 3px solid #E7D9BC; padding: .6rem 0; margin-top: 1rem; display: flex; gap: var(--gap-lg); align-items: center; justify-content: center; flex-wrap: wrap; }
+.basket { display: flex; align-items: center; gap: .3rem; font-size: 1.6rem; min-height: 3rem; flex-wrap: wrap; max-width: 36rem; }
+.basket .b-label { font-size: .85rem; }
+.checklist { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-bottom: 1rem; }
+.checklist .chip { border: 3px solid var(--line); background: #fff; border-radius: var(--radius); padding: .1rem .6rem; font-size: .85rem; }
+.checklist .chip.on { background: #EEF6F0; border-color: var(--ok); }
+
+.cookstage { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.vessel { font-size: 4rem; }
+.layers { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; font-size: 2.2rem; min-height: 3rem; }
+.stack { display: flex; flex-direction: column-reverse; align-items: center; font-size: 2.2rem; line-height: 1; }
+.chips { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+.chip-big { border: 3px solid var(--line); background: #fff; border-radius: var(--radius); padding: .3rem 1rem; font-size: 1.1rem; min-width: 8rem; text-align: center; }
+.chip-big .em { display: block; font-size: 2rem; }
+.opts-cook { display: flex; flex-direction: column; gap: var(--gap-lg); max-width: 34rem; margin: 1rem auto; }
+.opts-cook .card { flex-direction: row; justify-content: flex-start; gap: 1rem; min-height: 4.5rem; padding: .6rem 1.2rem; }
+.opts-cook .card .emo { font-size: 2rem; }
+.opts-cook .card .lbl { font-size: 1.1rem; text-align: left; }
+.clock { width: 6rem; height: 6rem; border: .4rem solid var(--ink); border-radius: 50%; position: relative; background: #fff; margin: .5rem auto; }
+.clock i { position: absolute; left: 50%; bottom: 50%; width: .25rem; height: 2.4rem; background: var(--ink); transform-origin: 50% 100%; margin-left: -.125rem; border-radius: .2rem; }
+
+.finish { text-align: center; }
+.finish .big { font-size: 7rem; }
+.summary { list-style: none; counter-reset: s; padding: 0; margin: 1rem auto; max-width: 30rem; text-align: left; }
+.summary li { counter-increment: s; display: flex; align-items: center; gap: .8rem; background: #fff; border: 3px solid #E7D9BC; border-radius: var(--radius); padding: .3rem 1rem; margin-bottom: .6rem; font-size: 1rem; }
+.summary li::before { content: counter(s) "."; min-width: 1.6rem; font-weight: bold; }
+.summary .em { font-size: 1.6rem; }
+
+.teacher h1, .record h1 { font-size: 1.6rem; text-align: center; }
+.teacher section, .record section { background: #fff; border: 3px solid #E7D9BC; border-radius: var(--radius); padding: 1rem; margin: 1rem 0; }
+.teacher h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
+.teacher .choice { display: flex; gap: var(--gap); flex-wrap: wrap; }
+.teacher .choice .btn { flex-direction: column; align-items: flex-start; text-align: left; }
+.teacher .desc { font-size: .75rem; color: var(--ink2); }
+.teacher label.chk { display: flex; align-items: center; gap: .8rem; min-height: 3rem; font-size: .9rem; }
+.teacher input[type=checkbox] { width: 1.8rem; height: 1.8rem; }
+.record .sheet-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: 1rem; }
+.record .made { display: flex; flex-wrap: wrap; gap: 1rem; }
+.record .made span { border: 3px solid var(--line); border-radius: var(--radius); padding: .2rem .8rem; background: #fff; }
+.record .dishbox { break-inside: avoid; page-break-inside: avoid; }
+.record ol { padding-left: 1.5rem; margin: .3rem 0; font-size: .9rem; }
+.name-line { display: inline-block; min-width: 8rem; border-bottom: 2px solid var(--ink); padding: 0 .4rem; }
+
+@media (max-width: 600px) { .bar-txt { display: none; } .start h1 { font-size: 2rem; } }
+
+@media print {
+  html { font-size: 12pt; }
+  body { background: #fff; }
+  #topbar, .noprint, #confetti, .skip, .btn-bar { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .record section { border: 1px solid #000; }
+  .record .made span { border: 1px solid #000; }
+}

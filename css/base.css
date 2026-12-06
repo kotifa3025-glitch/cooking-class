@@ -1,0 +1,43 @@
+/* base.css - 공통 레이아웃, 버튼, 카드, 포커스 */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font), var(--font-emoji); line-height: 1.5; min-height: 100vh; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 0; background: #fff; padding: .5rem 1rem; z-index: 99; }
+.skip:focus { left: 0; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 8px #fff; }
+main:focus { outline: none; }
+h1:focus { outline: none; }
+
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--gap); padding: .6rem 1rem; background: var(--bg); border-bottom: 3px solid #E7D9BC; flex-wrap: wrap; }
+.bar-right { display: flex; gap: var(--gap); margin-left: auto; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; min-width: 3rem; padding: .5rem 1.1rem; border-radius: var(--radius); border: 3px solid var(--line); background: var(--card); color: var(--ink); font-size: 1rem; text-align: center; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.btn-primary { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn-xl { min-height: 4rem; font-size: 1.3rem; padding: .6rem 2rem; }
+.btn-small { font-size: .8rem; }
+.btn[aria-pressed="true"] { background: var(--pastel2); border-color: var(--ok); }
+.bar-btn { font-size: .8rem; }
+.warn-mark { font-size: .7rem; }
+
+main { display: block; max-width: 1100px; margin: 0 auto; padding: 1rem 1rem 6rem; }
+.prompt { font-size: 1.5rem; line-height: 1.4; margin: .5rem 0 1rem; text-align: center; }
+html.font-large .prompt { font-size: 1.35rem; }
+.row { display: flex; flex-wrap: wrap; gap: var(--gap-lg); justify-content: center; align-items: center; }
+
+.card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 6.5rem; min-width: 5rem; padding: .6rem; background: var(--card); border: 3px solid var(--line); border-radius: var(--radius); font-size: 1rem; }
+.card .emo { font-size: 2.4rem; line-height: 1.1; }
+.card .lbl { font-size: .9rem; line-height: 1.25; text-align: center; }
+.card.done, .card:disabled { background: #EEF6F0; border-color: var(--ok); opacity: 1; color: var(--ink); }
+.card.done::after, .card:disabled::after { content: "✅"; position: absolute; right: .3rem; top: .1rem; font-size: .9rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--gap-lg); }
+
+.btn-bar { display: flex; gap: var(--gap-lg); justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+.safety { background: var(--warn); color: var(--ink); border: 3px solid var(--glow-line); border-radius: var(--radius); padding: .5rem 1rem; text-align: center; margin: 0 auto 1rem; max-width: 30rem; font-size: 1rem; }
+.feedback { min-height: 3.2rem; text-align: center; font-size: 1.1rem; margin: .5rem 0; }
+.feedback .l1 { display: block; }
+.feedback.good { color: var(--ok); }
+.feedback.oops { color: var(--oops); }

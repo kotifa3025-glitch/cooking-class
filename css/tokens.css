@@ -1,0 +1,12 @@
+/* tokens.css - 색, 크기, 폰트 */
+:root {
+  --bg: #FFF8EC; --card: #FFFFFF; --ink: #1F2933; --ink2: #4A5560; --line: #6B7783;
+  --btn: #1D4FA8; --btn-ink: #FFFFFF; --ok: #1B6B3F; --oops: #5B3FA0;
+  --warn: #FFE3A3; --glow-line: #8A5A00; --focus: #1D4FA8;
+  --pastel1: #FFE3A3; --pastel2: #CFEFD9; --pastel3: #D6E6FF; --pastel4: #FFD8B5;
+  --gap: 1rem; --gap-lg: 1.5rem; --radius: 1.1rem;
+  --font: "Jua", "Gowun Dodum", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+html { font-size: 24px; }
+html.font-large { font-size: 32px; }

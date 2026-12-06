@@ -1,0 +1,30 @@
+/* motion.css - 효과 규격(PLAN 2.5): 느리고 작게, 초당 3회 미만 */
+@keyframes shake { 0%, 100% { transform: translateX(0); } 12% { transform: translateX(-6px); } 37% { transform: translateX(6px); } 62% { transform: translateX(-6px); } 87% { transform: translateX(6px); } }
+@keyframes glow { 0%, 100% { transform: scale(1); box-shadow: 0 0 .5rem rgba(138,90,0,.4); } 50% { transform: scale(1.04); box-shadow: 0 0 1rem rgba(138,90,0,.8); } }
+@keyframes pop { 0% { transform: scale(.85); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes fall { 0% { transform: translateY(-10vh) rotate(0); opacity: 0; } 10% { opacity: .8; } 100% { transform: translateY(105vh) rotate(180deg); opacity: .6; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fly { 0% { transform: translateY(1.5rem); opacity: .3; } 100% { transform: none; opacity: 1; } }
+@keyframes stampIn { 0% { transform: scale(1.6) rotate(-12deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+
+.shake { animation: shake .5s ease-in-out 1; border-color: var(--oops) !important; }
+.hint-glow { background: var(--warn) !important; border: 5px dashed var(--glow-line) !important; margin: -2px; animation: glow 2.4s ease-in-out infinite; }
+.hint-glow::before { content: "👆"; position: absolute; right: .2rem; bottom: .1rem; font-size: 1.3rem; }
+.hint-glow:disabled::after { content: none; }
+.morph { animation: pop .6s ease-out 1; }
+.fly { animation: fly .5s ease-out 1; }
+.stamp-in { display: inline-block; font-size: 4rem; animation: stampIn .5s ease-out 1; }
+.clock i { animation: spin 4s linear infinite; }
+.pulse-pop { animation: pop .4s ease-out 1; }
+
+#confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+#confetti span { position: absolute; top: 0; width: .8rem; height: 1.2rem; border-radius: .2rem; opacity: .8; animation: fall 3.8s ease-in 1 forwards; }
+
+/* 움직임 줄이기: OS 설정과 선생님 설정 동일 처리. 정보(점선+👆)는 남는다 */
+html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after { animation: none !important; transition: none !important; }
+html.reduced-motion .shake { border-color: var(--oops) !important; }
+html.reduced-motion #confetti span { opacity: .8; position: absolute; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .shake { border-color: var(--oops) !important; }
+}
