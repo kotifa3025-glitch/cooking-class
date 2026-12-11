@@ -27,6 +27,8 @@
       else if (p[0] === "record") sc.record();
       else if (p[0] === "teacher") sc.teacher();
       else if (p[0] === "reset") sc.reset();
+      else if (p[0] === "reward") sc.reward();
+      else if (p[0] === "questreset") sc.questReset();
       else if (p[0] === "wishclear") sc.wishClear();
       else if (p[0] === "foods") sc.foods();
       else if (p[0] === "foodedit") sc.foodEdit();

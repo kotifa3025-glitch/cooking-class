@@ -7,10 +7,10 @@
   var STEPS = ["이름", "재료", "오답 재료", "손질", "요리 순서", "확인"];
   var INTRO = [
     "먼저 음식 이름과 그림을 정해요.",
-    "이 요리에 필요한 재료를 적어요. 없어도 되는 재료는 \"꼭 필요해요\"를 꺼요.",
+    "이 요리에 필요한 재료를 적어요. 없어도 되는 재료는 \"꼭 필요해요\"를 꺼요. \"쉬움에서도 보이기\"를 하나도 고르지 않으면 쉬움에서는 앞쪽 필수 재료 5개만 나와요.",
     "필요 없는 재료(헷갈리는 재료)를 1~4개 적어요. 학생이 잘못 고르는 연습에 써요.",
-    "재료를 손질하는 순서대로 적어요. 칼·가위·필러를 쓰면 \"조심\" 안내가 나와요.",
-    "요리하는 순서대로 적어요. 학생이 \"다음에 뭘 할까요?\"에서 순서를 맞혀요. 틀린 보기는 비워 두면 같은 요리의 다른 단계에서 자동으로 뽑아요.",
+    "재료를 손질하는 순서대로 적어요. 칼·가위·필러를 쓰면 \"조심\" 안내가 나와요. 쉬움에서는 \"쉬움에서도 보이기\"를 고른 손질(2개까지)만 나오고, 고르지 않으면 앞 2개가 나와요.",
+    "요리하는 순서대로 적어요. 학생이 \"다음에 뭘 할까요?\"에서 순서를 맞혀요. 틀린 보기는 비워 두면 같은 요리의 다른 단계에서 자동으로 뽑아요. 쉬움에서는 \"쉬움에서도 보이기\"를 고른 단계(2~4개)만 나오고, 고르지 않으면 앞 3개와 마지막 1개가 나와요.",
     "내용을 확인하고, 미리 해본 뒤 저장해요."
   ];
   var SAVE_FAIL = {
@@ -37,9 +37,9 @@
 
   /* ---------- 초안 ---------- */
   function newIngId() { ed.draft._seq = (ed.draft._seq || 0) + 1; return "i" + ed.draft._seq; }
-  function blankIng() { return { id: newIngId(), name: "", emoji: "", required: true, altName: "", altEmoji: "", _alt: false }; }
-  function blankPrep() { return { label: "", target: "", only: "", tool: "", toolDecoys: ["", ""], after: "", form: "", extra: "" }; }
-  function blankCook() { return { label: "", art: "", heat: 0, time: "", safety: "auto", stack: false, timer: false, decoyTexts: [{ label: "", art: "" }, { label: "", art: "" }], extra: "" }; }
+  function blankIng() { return { id: newIngId(), name: "", emoji: "", required: true, altName: "", altEmoji: "", _alt: false, easy: false }; }
+  function blankPrep() { return { label: "", target: "", only: "", tool: "", toolDecoys: ["", ""], after: "", form: "", extra: "", easy: false }; }
+  function blankCook() { return { label: "", art: "", heat: 0, time: "", safety: "auto", stack: false, timer: false, decoyTexts: [{ label: "", art: "" }, { label: "", art: "" }], extra: "", easy: false }; }
   function begin(name) {
     var d = { id: L.newId(), name: clip(String(name || "").replace(/[{}]/g, ""), R.LIMITS.recipeName), emoji: "🍽️", intro: "", vessel: "🍳", _seq: 0, ingredients: [], decoys: [{ name: "", emoji: "" }], prep: [], cook: [] };
     ed.draft = d; d.ingredients.push(blankIng(), blankIng()); d.prep.push(blankPrep()); d.cook.push(blankCook(), blankCook(), blankCook());
@@ -65,7 +65,7 @@
   /* ---------- 검사 ---------- */
   function normalize() {   // 화면에서 숨겨진 값이 검사에 걸리지 않게 정리
     var d = ed.draft, alt = {};
-    d.ingredients.forEach(function (g) { if (!g.required || !g._alt) { g.altName = ""; g.altEmoji = ""; g._alt = false; } else alt[g.id] = true; });
+    d.ingredients.forEach(function (g) { if (!g.required || !g._alt) { g.altName = ""; g.altEmoji = ""; g._alt = false; } else alt[g.id] = true; if (!g.required) g.easy = false; });
     d.prep.forEach(function (p) { if (p.only && !alt[p.target]) p.only = ""; });
   }
   function allErrors() {
@@ -171,6 +171,7 @@
         d.cook.forEach(function (s) { if (s.extra === gone.id) s.extra = ""; }); }, "재료 " + (i + 1) + "번")]));
       row.appendChild(h("div", { class: "ed-line" }, [emojiField(g, "emoji", { label: "재료 " + (i + 1) + "번 그림" }), txt(g, "name", { max: R.LIMITS.itemName, label: "재료 " + (i + 1) + "번 이름", ph: "예: 당근", fk: "ing-name" + i })]));
       row.appendChild(chk(g, "required", "꼭 필요해요 (끄면 있어도 없어도 되는 선택 재료예요)", "ing-req" + i));
+      if (g.required) row.appendChild(chk(g, "easy", "쉬움에서도 보이기 (재료는 5개까지)"));
       if (g.required) {
         row.appendChild(chk(g, "_alt", "\"또는\" 다른 재료도 돼요 (예: 시금치 또는 오이)", "ing-alt" + i));
         if (g._alt) row.appendChild(h("div", { class: "ed-line ed-alt" }, [sp("", "또는", false), emojiField(g, "altEmoji", { label: "또는 재료 그림" }), txt(g, "altName", { max: R.LIMITS.itemName, label: "또는 재료 이름", ph: "예: 오이" })]));
@@ -206,6 +207,7 @@
       var tg = null; d.ingredients.forEach(function (g) { if (g.id === p.target) tg = g; });
       if (tg && tg.required && tg._alt && tg.altName) row.appendChild(fld("언제 하나요?", sel(p, "only", [["", "언제나"], ["main", (tg.name || "재료") + "를 골랐을 때만"], ["alt", tg.altName + "를 골랐을 때만"]], { label: "손질 " + (i + 1) + "번 언제" })));
       row.appendChild(fld("맞는 도구", sel(p, "tool", tOpts, { label: "손질 " + (i + 1) + "번 도구" })));
+      row.appendChild(chk(p, "easy", "쉬움에서도 보이기 (손질은 2개까지)"));
       var det = h("details", { class: "ed-more" }, [h("summary", { text: "더 자세히 (틀린 도구, 손질 뒤 모양)" })]);
       det.appendChild(fld("틀린 도구 2개 (비워 두면 자동)", h("div", { class: "ed-line" }, [
         sel(p.toolDecoys, 0, [["", "(자동)"]].concat(toolIds().map(function (t) { return [t, toolText(t)]; })), { label: "틀린 도구 1" }),
@@ -227,6 +229,7 @@
       row.appendChild(fld("그림", emojiField(s, "art", { multi: true, label: "요리 순서 " + (i + 1) + "번 그림" }), "그림을 1~3개 골라요."));
       row.appendChild(fld("불 세기", choice(HEATS, function () { return s.heat; }, function (v) { s.heat = v; }, "불 세기")));
       row.appendChild(fld("시간", choice(TIMES, function () { return s.time; }, function (v) { s.time = v; }, "시간")));
+      row.appendChild(chk(s, "easy", "쉬움에서도 보이기 (요리 순서는 2~4개)"));
       var det = h("details", { class: "ed-more" }, [h("summary", { text: "더 자세히 (틀린 보기, 조심 안내)" })]);
       det.appendChild(fld("틀린 보기 (비워 두면 같은 요리의 다른 단계에서 자동으로 뽑아요)", h("div", { class: "ed-stack" }, [0, 1].map(function (k) {
         return h("div", { class: "ed-line" }, [txt(s.decoyTexts[k], "label", { label: "틀린 보기 " + (k + 1), ph: "예: 소금 넣기" }), emojiField(s.decoyTexts[k], "art", { multi: true, label: "틀린 보기 " + (k + 1) + " 그림" })]); }))));
@@ -250,6 +253,8 @@
     list("오답 재료", d.decoys.map(function (x) { return (x.emoji || "") + " " + x.name; }));
     list("손질", d.prep.map(function (p) { return p.label; }));
     list("요리 순서", d.cook.map(function (s) { return (s.art ? Array.from(s.art)[0] : "") + " " + s.label; }));
+    function cnt(a) { return a.filter(function (x) { return x.easy; }).length; }
+    box.appendChild(h("p", { class: "ed-hint", id: "edEasyNote", text: "쉬움에서 보이게 고른 것: 재료 " + cnt(d.ingredients) + "개, 손질 " + cnt(d.prep) + "개, 요리 순서 " + cnt(d.cook) + "개 (0개인 칸은 자동으로 줄여요)" }));
     if (es.length) box.appendChild(errBox(es, true));
     else box.appendChild(h("p", { class: "ed-ok", role: "status", text: "✅ 고칠 곳이 없어요. 미리 해본 뒤 저장해요." }));
     return box;

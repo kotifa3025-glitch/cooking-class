@@ -100,3 +100,47 @@
   .record section { border: 1px solid #000; }
   .record .made span { border: 1px solid #000; }
 }
+
+/* 나의 요리판 (요리 선택 화면 맨 위, 완성 화면, 보상 화면) */
+.quest { background: #fff; border: 4px solid #E7D9BC; border-radius: var(--radius); padding: .6rem 1rem .8rem; margin: .3rem auto 1rem; max-width: 40rem; text-align: center; }
+.quest-title { font-size: 1.1rem; margin: 0 0 .4rem; }
+.quest-row { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; align-items: center; }
+.quest .slot { display: inline-flex; width: 3.2rem; height: 3.2rem; align-items: center; justify-content: center; border: 3px dashed var(--line); border-radius: 50%; font-size: 1.9rem; line-height: 1; color: #6B7783; background: #F7F3EA; }
+.quest .slot.on { border-style: solid; border-color: var(--ok); background: #FFF3C4; color: inherit; }
+.quest .reward { font-size: 3.2rem; line-height: 1; margin-left: .6rem; }
+.quest-line { margin: .3rem 0 0; font-size: 1.1rem; }
+.quest.compact { padding: .3rem 1rem .5rem; margin-bottom: .8rem; }
+.quest.compact .quest-title { font-size: .9rem; margin-bottom: .2rem; }
+.quest.compact .slot { width: 2.6rem; height: 2.6rem; font-size: 1.5rem; }
+.quest.compact .reward { font-size: 2.4rem; }
+.finish.reward .big { font-size: 6.5rem; overflow-wrap: anywhere; }
+.questrec { margin: .5rem 0; font-size: .9rem; }
+
+/* 글 읽기 도움 (선생님 설정): 글마다 🔊, 그림은 키우고 글자는 줄임 */
+.say-row { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; }
+.say-row > * { margin-top: 0; margin-bottom: 0; }
+.say-btn { min-width: 3rem; padding: .2rem .7rem; font-size: 1.5rem; line-height: 1; }
+.say-text { cursor: pointer; }
+.summary li .say-btn { margin-left: auto; }
+.card .say-ico { position: absolute; left: .35rem; top: .15rem; font-size: 1rem; line-height: 1; }
+.feedback .say-btn { margin-left: .5rem; vertical-align: middle; }
+.voice-banner { background: var(--warn); border-bottom: 4px solid var(--glow-line); padding: .6rem 1rem; text-align: center; font-size: 1rem; }
+.voice-state { border-radius: var(--radius); padding: .4rem .8rem; font-size: .85rem; margin: .5rem 0; }
+.voice-state.ok { color: var(--ok); }
+.voice-state.bad { background: var(--warn); border: 3px solid var(--glow-line); font-weight: bold; }
+html.read-help .card .emo { font-size: 3.6rem; }
+html.read-help .card .lbl { font-size: .75rem; }
+html.read-help .dish .emo { font-size: 4.6rem; }
+html.read-help .dish .lbl { font-size: .95rem; }
+html.read-help .opts-cook .card .emo { font-size: 3rem; }
+html.read-help .opts-cook .card .lbl { font-size: .9rem; }
+html.read-help .target .big { font-size: 5rem; }
+html.read-help .prompt { font-size: 1.25rem; }
+html.read-help .hintline { font-size: .95rem; }
+html.read-help .finish .big { font-size: 8rem; }
+html.read-help .quest .slot { width: 3.8rem; height: 3.8rem; font-size: 2.3rem; }
+html.read-help .quest .reward { font-size: 4rem; }
+
+.teacher .choice.small .btn { flex-direction: row; align-items: center; min-width: 3.5rem; }
+.teacher .t-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .3rem 0; }
+.teacher .t-in { font: inherit; font-size: 1rem; min-height: 3rem; width: min(24rem, 100%); padding: .3rem .8rem; border: 3px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); }

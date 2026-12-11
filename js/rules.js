@@ -21,7 +21,8 @@
     recipeName: 11,             // "OO을 다 만들었어요"가 한 줄(20자)에 들어가는 길이
     itemName: 12,               // "OO을 잘 골랐어요"가 한 줄에 들어가는 길이
     emoji: 8, art: 16,          // 이모지 한 칸 / 그림 여러 개 칸 (코드 포인트 수)
-    ingredients: 12, decoys: 4, prep: 12, cookMin: 3, cook: 15, stepDecoys: 2
+    ingredients: 12, decoys: 4, prep: 12, cookMin: 3, cook: 15, stepDecoys: 2,
+    easyIngredients: 5, easyPrep: 2, easyCook: 4, easyCookMin: 2   // 난이도 쉬움의 간소 버전 상한 (재료 5, 손질 2, 요리 순서 2~4)
   };
   var VESSELS = ["🍳", "🍲", "🍱", "🍽️"];
   var ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/, LID_RE = /^[a-z][a-z0-9]{0,7}$/;
@@ -101,9 +102,31 @@
       if (c.extra) Object.keys(c.extra).forEach(function (k) { if (!r.ingredients.some(function (g) { return g.item === k; })) errs.push(w + ": extra 재료 없음 " + k); });
       if (c.heat > 0 && c.safety !== "fire") warns.push(w + ": 불을 쓰는데 safety가 fire가 아님");
     });
+    checkEasy(r, W, errs, warns);
     chk(r.name + "을 다 만들었어요", W + " 완성 문구");
     r.ingredients.forEach(function (g) { var n = nm(g.item); chk(n + "을 잘 골랐어요", W + " 칭찬"); chk(n + "을 담아요", W + " 질문"); chk(n + "을 눌러요", W + " 손질 안내"); });
     chk(W + " 재료를 담아요", W + " 질문");
+  }
+  // 쉬움 간소 버전(easy): 선택 항목. 있으면 참조하는 id가 실제로 있는지, 개수가 상한 안인지 검사
+  function checkEasy(r, W, errs, warns) {
+    var ez = r.easy; if (ez === undefined || ez === null) return;
+    if (!isObj(ez)) { errs.push(W + " 쉬움: 모양이 맞지 않아요"); return; }
+    Object.keys(ez).forEach(function (k) { if (["ingredients", "prep", "cook"].indexOf(k) < 0) errs.push(W + " 쉬움: 알 수 없는 항목 " + k); });
+    function ids(key, valid, min, max, what) {
+      var v = ez[key]; if (v === undefined || v === null) return [];
+      if (!Array.isArray(v)) { errs.push(W + " 쉬움 " + what + ": 목록이 아니에요"); return []; }
+      var seen = {};
+      v.forEach(function (x) {
+        if (typeof x !== "string" || valid.indexOf(x) < 0) errs.push(W + " 쉬움 " + what + ": 없는 항목 " + String(x).slice(0, 20));
+        else if (seen[x]) errs.push(W + " 쉬움 " + what + ": 항목이 겹쳐요 " + x); seen[x] = true; });
+      if (v.length > max) errs.push(W + " 쉬움 " + what + ": " + max + "개까지예요 (지금 " + v.length + "개)");
+      if (v.length < min) errs.push(W + " 쉬움 " + what + ": 최소 " + min + "개 필요해요");
+      return v;
+    }
+    var ing = ids("ingredients", r.ingredients.filter(function (g) { return g.required; }).map(function (g) { return g.item; }), 1, LIMITS.easyIngredients, "재료");
+    ids("prep", r.prep.map(function (p) { return p.id; }), 1, LIMITS.easyPrep, "손질");
+    ids("cook", r.cook.map(function (c) { return c.id; }), LIMITS.easyCookMin, LIMITS.easyCook, "요리 순서");
+    if (ing.length && Array.isArray(ez.prep)) r.prep.forEach(function (p) { if (ez.prep.indexOf(p.id) >= 0 && ing.indexOf(p.target) < 0 && !p.only) warns.push(W + " 쉬움: 손질 " + p.id + "의 재료가 쉬움 재료에 없어요"); });
   }
   function checkRecipeSet(recipes, errs) {
     var ids = {}; recipes.forEach(function (r) { if (ids[r.id]) errs.push((r.name || r.id) + ": id 중복 " + r.id); ids[r.id] = true; });
@@ -186,6 +209,7 @@
       o.name = text(2, p + ".name", w + " 이름", rd(g, "name"), { max: LIMITS.itemName, required: true });
       o.emoji = emoji(2, p + ".emoji", w + " 그림", rd(g, "emoji"), { required: true });
       o.required = bool(2, p + ".required", w, rd(g, "required"), true);
+      if (bool(2, p + ".easy", w + " 쉬움 표시", rd(g, "easy"), false)) { if (o.required) o.easy = true; else E(2, p + ".easy", w + ": 선택 재료는 쉬움에 넣을 수 없어요"); }
       var an = text(2, p + ".altName", w + " 또는 재료 이름", rd(g, "altName"), { max: LIMITS.itemName });
       var ae = emoji(2, p + ".altEmoji", w + " 또는 재료 그림", rd(g, "altEmoji"));
       if (an || ae) {
@@ -223,6 +247,7 @@
       if (only !== "" && only !== "main" && only !== "alt") { E(4, p + ".only", w + ": 언제 하는지 다시 골라 주세요"); only = ""; }
       if (only && o.target && !byId[o.target].altName) { E(4, p + ".only", w + ": 이 재료에는 또는 재료가 없어요"); only = ""; }
       o.only = only;
+      if (bool(4, p + ".easy", w + " 쉬움 표시", rd(s, "easy"), false)) o.easy = true;
       var tool = rd(s, "tool"); o.tool = typeof tool === "string" && tools.indexOf(tool) >= 0 ? tool : "";
       if (!o.tool) E(4, p + ".tool", w + ": 도구를 골라 주세요");
       o.toolDecoys = [];
@@ -261,6 +286,7 @@
       else if (sf === "none") sf = null;
       else if (sf !== "fire" && sf !== "knife") { E(5, p + ".safety", w + ": 조심 안내를 다시 골라 주세요"); sf = null; }
       o.safety = sf;
+      if (bool(5, p + ".easy", w + " 쉬움 표시", rd(s, "easy"), false)) o.easy = true;
       o.stack = bool(5, p + ".stack", w, rd(s, "stack"), false);
       o.timer = bool(5, p + ".timer", w, rd(s, "timer"), false);
       o.decoyTexts = [];
@@ -280,6 +306,13 @@
       o.extra = ex;
       out.cook.push(o);
     });
+    // 쉬움 표시 개수 (표시가 하나도 없으면 쉬움은 자동 규칙으로 줄여요)
+    function nEasy(a) { return a.filter(function (x) { return x.easy; }).length; }
+    if (nEasy(out.ingredients) > LIMITS.easyIngredients) E(2, "ingredients", "쉬움에 넣을 재료는 " + LIMITS.easyIngredients + "개까지예요 (지금 " + nEasy(out.ingredients) + "개)");
+    if (nEasy(out.prep) > LIMITS.easyPrep) E(4, "prep", "쉬움에 넣을 손질은 " + LIMITS.easyPrep + "개까지예요 (지금 " + nEasy(out.prep) + "개)");
+    var ec = nEasy(out.cook);
+    if (ec > LIMITS.easyCook) E(5, "cook", "쉬움에 넣을 요리 순서는 " + LIMITS.easyCook + "개까지예요 (지금 " + ec + "개)");
+    if (ec > 0 && ec < LIMITS.easyCookMin) E(5, "cook", "쉬움에 넣을 요리 순서는 " + LIMITS.easyCookMin + "개 이상이에요 (지금 " + ec + "개)");
     return { recipe: out, errors: errs };
   }
 
@@ -323,6 +356,12 @@
     });
     var recipe = { id: c.id, name: c.name, emoji: c.emoji, intro: c.intro || (c.name + " 만들기"), vessel: c.vessel, custom: true,
       ingredients: ingredients, decoys: decoys, prep: prep, cook: cook, result: { emoji: c.emoji } };
+    var ez = {};   // 쉬움 표시를 한 항목만 모아 엔진용 easy로 (표시가 없는 칸은 엔진이 자동으로 줄임)
+    var ei = c.ingredients.filter(function (g) { return g.easy; }).map(function (g) { return itemOf[g.id]; });
+    var ep = []; c.prep.forEach(function (s, i) { if (s.easy) ep.push("p" + (i + 1)); });
+    var ek = []; c.cook.forEach(function (s, i) { if (s.easy) ek.push("c" + (i + 1)); });
+    if (ei.length) ez.ingredients = ei; if (ep.length) ez.prep = ep; if (ek.length) ez.cook = ek;
+    if (ei.length || ep.length || ek.length) recipe.easy = ez;
     if (choices.length) recipe.choices = choices;
     return { recipe: recipe, items: items };
   }

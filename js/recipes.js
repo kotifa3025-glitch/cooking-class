@@ -7,11 +7,14 @@
    * 한 줄 글은 20자 이내 (이모지 제외). 어른과 함께 보세요.
    * 고친 뒤 tools/validate-recipes.js 를 node 로 실행하면 틀린 곳을 알려 줍니다.
    * 요리 추가: recipes 목록 맨 아래에 요리 하나를 복사해서 붙이고 id/이름/재료를 바꿉니다.
+   * easy (선택): 난이도 "쉬움"에서만 쓰는 간소 버전. ingredients=재료 5개 이내(꼭 필요한 재료),
+     prep=손질 2개 이내(id), cook=요리 순서 2~4개(id, 시작-중간-끝 포함). 없으면 자동으로 줄입니다.
+     보통·도전은 이 값을 쓰지 않고 전체를 그대로 보여 줍니다.
    * 표시: "개발 추가" = SPEC에 없어 개발자가 일반 상식으로 채운 값 (교사 확인 필요)
    ================================================================= */
 window.COOK_DATA = {
   "difficulty": {
-    "easy":      { "label": "쉬움", "desc": "재료를 한 가지씩 물어요. 정답이 계속 반짝여요.", "pickCards": 2, "toolChoices": 2, "cookChoices": 2, "alwaysGlow": true,  "hintButton": true,  "checklist": "full", "showProgress": true },
+    "easy":      { "label": "쉬움", "desc": "재료를 한 가지씩, 단계를 줄여서 물어요. 정답이 계속 반짝여요.", "pickCards": 2, "toolChoices": 2, "cookChoices": 2, "alwaysGlow": true,  "hintButton": true,  "checklist": "full", "showProgress": true },
     "normal":    { "label": "보통", "desc": "재료를 섞어서 보여줘요. 힌트는 💡를 눌러야 나와요.", "pickCards": 0, "toolChoices": 3, "cookChoices": 3, "alwaysGlow": false, "hintButton": true,  "checklist": "full", "showProgress": true },
     "challenge": { "label": "도전", "desc": "힌트 없이 만들어요. 레시피를 안 보고 해요.", "pickCards": 0, "toolChoices": 3, "cookChoices": 3, "alwaysGlow": false, "hintButton": false, "checklist": "dots", "showProgress": false }
   },
@@ -100,6 +103,7 @@ window.COOK_DATA = {
         { "id": "c5", "specRef": "요리#5", "label": "참기름 바르기", "art": "🛢️", "heat": 0, "time": null, "safety": null, "decoys": ["c2", "c1"] },
         { "id": "c6", "specRef": "요리#6", "label": "한 입 크기로 썰기", "art": "🍙🍙🍙", "heat": 0, "time": null, "safety": "knife", "decoys": ["c1", "c3"] }
       ],
+      "easy": { "ingredients": ["nori", "rice", "ham", "egg", "carrot"], "prep": ["p1", "p2"], "cook": ["c1", "c2", "c3", "c4"] },
       "result": { "emoji": "🍙" }
     },
     {
@@ -125,6 +129,7 @@ window.COOK_DATA = {
         { "id": "c6", "specRef": "요리#6", "label": "대파 넣기", "art": "🌿", "heat": 2, "time": null, "safety": "fire", "decoys": ["c1", "c2"] },
         { "id": "c7", "specRef": "요리#7", "label": "불 끄기", "art": "✅", "heat": 0, "time": null, "safety": "fire", "decoys": ["c1", "c2"] }
       ],
+      "easy": { "ingredients": ["tteok", "eomuk", "gochujang", "water"], "prep": ["p1", "p2"], "cook": ["c1", "c2", "c4", "c7"] },
       "result": { "emoji": "🌶️" }
     },
     {
@@ -153,6 +158,7 @@ window.COOK_DATA = {
         { "id": "c6", "specRef": "요리#6", "label": "골고루 볶기", "art": "🥄", "heat": 2, "time": "mid", "safety": "fire", "decoys": ["c1", "c2"] },
         { "id": "c7", "specRef": "요리#7", "label": "그릇에 담기", "art": "🍽️", "heat": 0, "time": null, "safety": null, "decoys": ["c1", "c2"] }
       ],
+      "easy": { "ingredients": ["rice", "egg", "carrot", "onion", "ham"], "prep": ["p1", "p5"], "cook": ["c2", "c3", "c4", "c7"] },
       "result": { "emoji": "🍳" }
     },
     {
@@ -179,6 +185,7 @@ window.COOK_DATA = {
         { "id": "c7", "specRef": "요리#7", "label": "면 넣고 버무리기", "art": "🍝", "heat": 2, "time": "short", "safety": "fire", "decoys": ["c1", "c2"] },
         { "id": "c8", "specRef": "요리#8", "label": "접시에 담기", "art": "🍽️", "heat": 0, "time": null, "safety": null, "decoys": ["c1", "c2"] }
       ],
+      "easy": { "ingredients": ["spaghetti", "tomatosauce", "onion", "garlic", "sausage"], "prep": ["p1", "p3"], "cook": ["c3", "c5", "c6", "c8"] },
       "result": { "emoji": "🍝" }
     },
     {
@@ -210,6 +217,7 @@ window.COOK_DATA = {
         { "id": "c10", "specRef": "요리#10", "label": "케첩 뿌리기", "art": "🍅", "stack": true, "heat": 0, "time": null, "safety": null, "decoys": ["c1", "c2"] },
         { "id": "c11", "specRef": "요리#11", "label": "빵 덮기", "art": "🥯", "stack": true, "heat": 0, "time": null, "safety": null, "decoys": ["c1", "c2"] }
       ],
+      "easy": { "ingredients": ["bun", "patty", "cheese", "lettuce"], "prep": ["p1", "p5"], "cook": ["c2", "c6", "c8", "c11"] },
       "result": { "emoji": "🍔" }
     },
     {
@@ -234,6 +242,7 @@ window.COOK_DATA = {
         { "id": "c5", "specRef": "요리#5", "label": "뒷면 굽기", "art": "🟫", "heat": 2, "time": "mid", "safety": "fire", "decoys": ["c1", "c2"] },
         { "id": "c6", "specRef": "요리#6", "label": "접시에 담기", "art": "🍽️", "heat": 0, "time": null, "safety": null, "decoys": ["c1", "c3"] }
       ],
+      "easy": { "ingredients": ["potato", "salt", "oil"], "prep": ["p2", "p3"], "cook": ["c1", "c3", "c4", "c6"] },
       "result": { "emoji": "🥔" }
     }
   ]

@@ -1,6 +1,7 @@
 /* engine.js - 요리 진행 로직 (DOM 없음). 요리 이름별 if 없이 데이터만 읽는다. */
 (function (root) {
   var A = root.CookApp = root.CookApp || {};
+  var EASY_MAX_ING = 5, EASY_MAX_PREP = 2, EASY_MAX_COOK = 4;   // 쉬움 간소 버전 상한 (js/rules.js LIMITS.easy* 와 같은 값)
   function first(s) { return Array.from(s || "").slice(0, 2).join(""); }
   function shuffle(a, rand) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
@@ -25,10 +26,39 @@
       function active(p) { if (!p.only) return true; var g = slotOf(p.only); return !g || resolve(g.item) === p.only; }
       function extraArt(extra) { var s = ""; for (var k in (extra || {})) if (picked[k]) s += extra[k]; return s; }
 
+      // ---- 난이도 쉬움의 간소 버전 (보통·도전은 아래 함수들이 전체를 그대로 돌려준다) ----
+      var easy = diffKey === "easy";
+      function inEasyList(list, id) { return list.indexOf(id) >= 0; }
+      // recipe.easy 의 칸(ingredients/prep/cook)에 값이 있으면 그대로, 없으면 자동 규칙: 재료 앞쪽 필수 5개, 손질 앞 2개, 요리 앞 3개 + 마지막 1개
+      function easyIngredients() {
+        var req = recipe.ingredients.filter(function (g) { return g.required; }), ez = recipe.easy || {};
+        var pick = ez.ingredients && ez.ingredients.length ? req.filter(function (g) { return inEasyList(ez.ingredients, g.item); }) : req.slice(0, EASY_MAX_ING);
+        return pick.length ? pick : req.slice(0, 1);
+      }
+      function easyPrepList() {
+        var ez = recipe.easy || {}, base = recipe.prep.filter(function (p) { return !p.only || recipe.ingredients.some(function (g) { return g.item === p.only; }); });   // 쉬움은 "또는" 재료를 묻지 않으므로 앞쪽 재료의 손질만
+        if (ez.prep && ez.prep.length) base = base.filter(function (p) { return inEasyList(ez.prep, p.id); });
+        else {
+          var mine = easyIngredients().map(function (g) { return g.item; });
+          var pref = base.filter(function (p) { return mine.indexOf(p.target) >= 0; }), rest = base.filter(function (p) { return mine.indexOf(p.target) < 0; });
+          var keep = pref.concat(rest).slice(0, EASY_MAX_PREP); base = base.filter(function (p) { return keep.indexOf(p) >= 0; });
+        }
+        if (!base.length) base = recipe.prep.slice(0, 1);
+        return base.slice(0, EASY_MAX_PREP);
+      }
+      function easyCookList() {
+        var ez = recipe.easy || {}, all = recipe.cook, out;
+        if (ez.cook && ez.cook.length) out = all.filter(function (c) { return inEasyList(ez.cook, c.id); });
+        else out = all.length <= EASY_MAX_COOK ? all.slice() : all.slice(0, EASY_MAX_COOK - 1).concat(all[all.length - 1]);
+        return out.length ? out.slice(0, EASY_MAX_COOK) : all.slice(0, 1);
+      }
+      function prepList() { return easy ? easyPrepList() : recipe.prep; }
+      function cookList() { return easy ? easyCookList() : recipe.cook; }
+
       function pickTasks() {
         var req = recipe.ingredients;
-        if (diffKey === "easy" && diff.pickCards === 2) {
-          return req.filter(function (g) { return g.required; }).map(function (g, i) {
+        if (easy && diff.pickCards === 2) {
+          return easyIngredients().map(function (g, i) {
             var dec = recipe.decoys[i % recipe.decoys.length];
             var opts = shuffle([{ id: g.item, correct: true }, { id: dec, correct: false }], rand);
             return mkPick(opts, fmt(T.pickOne, { n: iname(g.item), j: josa(iname(g.item), "을/를") }), false, [g]);
@@ -44,7 +74,7 @@
           options: opts.map(function (o) { return { id: o.id, label: iname(o.id), emoji: D.items[o.id].emoji, correct: o.correct }; }) };
       }
       function prepTasks() {
-        return recipe.prep.filter(active).map(function (p) {
+        return prepList().filter(active).map(function (p) {
           var tgtId = resolve(p.target), tool = D.tools[p.tool];
           var n = Math.max(1, Math.min(p.toolDecoys.length, diff.toolChoices - 1));
           var opts = shuffle([p.tool].concat(p.toolDecoys.slice(0, n)), rand).map(function (t) { return { id: t, label: D.tools[t].name, emoji: D.tools[t].emoji, correct: t === p.tool }; });
@@ -56,9 +86,16 @@
       function cookTasks() {
         var byId = {}; recipe.cook.forEach(function (c) { byId[c.id] = c; });
         (recipe.choices || []).forEach(function (c) { byId[c.id] = c; });   // 교사가 직접 쓴 틀린 보기
-        return recipe.cook.map(function (c) {
-          var n = Math.max(1, Math.min(c.decoys.length, diff.cookChoices - 1));
-          var ids = shuffle([c.id].concat(c.decoys.slice(0, n)), rand);
+        var list = cookList(), inList = {}; list.forEach(function (c) { inList[c.id] = true; });
+        var choiceIds = {}; (recipe.choices || []).forEach(function (c) { choiceIds[c.id] = true; });
+        return list.map(function (c, li) {
+          var n = Math.max(1, Math.min(c.decoys.length, diff.cookChoices - 1)), decs = c.decoys.slice(0, n);
+          if (easy) {   // 쉬움: 빠진 단계가 틀린 보기로 나오면 맞는 답처럼 보일 수 있으므로, 남은 단계(또는 교사가 쓴 틀린 보기)에서만 고른다
+            var okd = c.decoys.filter(function (d) { return inList[d] || choiceIds[d]; });
+            if (!okd.length) { var far = list.filter(function (x) { return x !== c; }).sort(function (a, b) { return Math.abs(list.indexOf(b) - li) - Math.abs(list.indexOf(a) - li); }); okd = far.length ? [far[0].id] : c.decoys; }
+            decs = okd.slice(0, n);
+          }
+          var ids = shuffle([c.id].concat(decs), rand);
           return { kind: "cook", id: c.id, prompt: T.cookQ, label: subst(c.label), art: c.art + extraArt(c.extra), stack: !!c.stack, heat: c.heat, time: c.time, timer: !!c.timer, awaitTimer: false,
             safety: c.safety || null, wrong: 0, hintOn: false, done: false,
             options: ids.map(function (id) { return { id: id, label: subst(byId[id].label), emoji: first(byId[id].art), art: byId[id].art, correct: id === c.id }; }) };
@@ -89,7 +126,7 @@
       S.useHint = function () { var t = S.task(); if (!t || !S.hintAllowed()) return null; t.hintOn = true; return S.answerId(); };
       S.isPicked = function (id) { return !!picked[id]; };
       S.disabledOption = function (id) { return !!picked[id] || slotFilledByOther(id); };
-      S.missing = function () { return recipe.ingredients.filter(function (g) { return g.required && !picked[g.item] && !(g.altOf && picked[g.altOf]); }); };
+      S.missing = function () { return (easy ? easyIngredients() : recipe.ingredients).filter(function (g) { return g.required && !picked[g.item] && !(g.altOf && picked[g.altOf]); }); };
       S.canFinishPick = function () { return S.missing().length === 0; };
       function wrongRes(t) { t.wrong++; return { correct: false, wrong: t.wrong, showHint: t.wrong >= hintLimit(), praise: [T.wrong] }; }
       function finishTask(t) { t.done = true; t.wrong = 0; t.hintOn = false; }
@@ -133,8 +170,8 @@
       S.doneIndex = function () { return S.tasks.filter(function (t) { return t.done; }).length; };
       S.summary = function () {
         var out = [];
-        recipe.prep.filter(active).forEach(function (p) { out.push({ emoji: D.items[resolve(p.target)].emoji, text: subst(p.label) }); });
-        recipe.cook.forEach(function (c) { out.push({ emoji: first(c.art), text: subst(c.label) }); });
+        prepList().filter(active).forEach(function (p) { out.push({ emoji: D.items[resolve(p.target)].emoji, text: subst(p.label) }); });
+        cookList().forEach(function (c) { out.push({ emoji: first(c.art), text: subst(c.label) }); });
         return out;
       };
       S.donePraise = function () { return [T.doneHead, fmt(T.doneLine, { r: recipe.name, j: josa(recipe.name, "을/를") })]; };

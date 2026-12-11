@@ -1,7 +1,8 @@
 /* storage.js - localStorage 래퍼. 실패해도 메모리에서 동작. 이름/도장은 이 기기에만 저장 */
 (function () {
   var A = window.CookApp, P = "cookclass.v1.";
-  var DEF = { sound: true, autoRead: true, fontSize: "normal", difficulty: "easy", reducedMotion: false, oneTapPrep: false, dragEnabled: false, challengeHelp: true };
+  var DEF = { sound: true, autoRead: true, fontSize: "normal", difficulty: "easy", reducedMotion: false, oneTapPrep: false, dragEnabled: false, challengeHelp: true,
+    questOn: true, questCount: 3, rewardEmoji: "🎁", rewardText: "", readHelp: false };   // 나의 요리판(켬, 칸 수 2~6, 보상 그림·문구), 글 읽기 도움(기본 꺼짐)
   var mem = {}, ok = true;
   function get(k) { try { var v = window.localStorage.getItem(P + k); return v === null ? (mem[k] === undefined ? null : mem[k]) : v; } catch (e) { ok = false; return mem[k] === undefined ? null : mem[k]; } }
   function set(k, v) { mem[k] = v; try { window.localStorage.setItem(P + k, v); } catch (e) { ok = false; } }
@@ -18,7 +19,20 @@
   var S = A.store = {
     isOk: function () { try { window.localStorage.setItem(P + "_t", "1"); window.localStorage.removeItem(P + "_t"); return ok; } catch (e) { ok = false; return false; } },
     settings: function () { var s = json("settings", {}), r = {}; for (var k in DEF) r[k] = s[k] === undefined ? DEF[k] : s[k];
-      if (["easy", "normal", "challenge"].indexOf(r.difficulty) < 0) r.difficulty = "easy"; if (r.fontSize !== "large") r.fontSize = "normal"; return r; },
+      if (["easy", "normal", "challenge"].indexOf(r.difficulty) < 0) r.difficulty = "easy"; if (r.fontSize !== "large") r.fontSize = "normal";
+      var qc = Math.floor(Number(r.questCount)); r.questCount = qc >= 2 && qc <= 6 ? qc : 3; r.questOn = r.questOn !== false; r.readHelp = r.readHelp === true;
+      r.rewardEmoji = S.cleanEmoji(r.rewardEmoji) || "🎁"; r.rewardText = S.cleanRewardText(r.rewardText); return r; },
+    // 보상 그림: 이모지(그림 글자)만, 8자 이내. 아니면 빈 글자
+    cleanEmoji: function (v) { var R = A.Rules; if (typeof v !== "string") return ""; var t = v.replace(/\s+/g, ""); if (!t || !R || Array.from(t).length > R.LIMITS.emoji || !R.isEmojiStr(t)) return ""; return t; },
+    // 보상 문구: 글자로만 보관(화면에는 textContent로만 표시). 보이지 않는 글자 제거, 한 줄 20자(이모지 제외)까지
+    cleanRewardText: function (v) { if (typeof v !== "string") return ""; var R = A.Rules, t = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim();
+      var a = Array.from(t).slice(0, 40); while (R && a.length && R.lineLen(a.join("")) > 20) a.pop(); return a.join("").trim(); },
+    // 나의 요리판 진행 (cookclass.v1.quest): { done: 만든 요리 수(0부터), intro: 처음 안내를 읽었는지 }. 도장과 따로 센다
+    quest: function () { var o = json("quest", {}), d = Math.floor(Number(o.done)); return { done: d >= 0 && d <= 9999 ? d : 0, intro: o.intro === true }; },
+    // 요리 하나 완성: 칸 수(n)까지만 채운다. 반환 { before, after, n } (칸 수 안으로 맞춘 값)
+    addQuest: function (n) { var q = S.quest(), before = Math.min(q.done, n); if (q.done < n) { q.done++; set("quest", JSON.stringify(q)); } return { before: before, after: Math.min(q.done, n), n: n }; },
+    markQuestIntro: function () { var q = S.quest(); if (!q.intro) { q.intro = true; set("quest", JSON.stringify(q)); } },
+    resetQuest: function () { set("quest", JSON.stringify({ done: 0, intro: false })); },
     setSetting: function (k, v) { var s = S.settings(); s[k] = v; set("settings", JSON.stringify(s)); },
     name: function () { var n = get("name"); return n ? String(n).slice(0, 10) : ""; },
     setName: function (n) { n = String(n || "").replace(/[<>]/g, "").trim().slice(0, 10); if (n) set("name", n); else del("name"); },
@@ -34,6 +48,6 @@
     customRecipes: function () { var o = json("customRecipes", {}); return Array.isArray(o.recipes) ? o.recipes : []; },
     saveCustomRecipes: function (list) { return setStrict("customRecipes", JSON.stringify({ version: 1, recipes: list })); },
     removeStamp: function (id) { var o = S.stamps(); if (o[id]) { delete o[id]; set("stamps", JSON.stringify(o)); } },
-    clearProgress: function () { del("stamps"); del("name"); }   // 설정은 유지
+    clearProgress: function () { del("stamps"); del("name"); del("quest"); }   // 설정은 유지
   };
 })();
