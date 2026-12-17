@@ -19,6 +19,11 @@
       var fmt = function (tpl, v) { return String(tpl).replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] != null ? v[k] : m; }); };
       var josa = A.josa;
       function iname(id) { return D.items[id].name; }
+      // 음성용 이름: 요리 데이터에 say(읽을 소리)가 있으면 그것을, 없으면 화면 글 그대로 (js/script.js 참고)
+      function sname(id) { var it = D.items[id]; return String(it.say != null && it.say !== "" ? it.say : it.name); }
+      function tsay(id) { var t = D.tools[id]; return String(t.say != null && t.say !== "" ? t.say : t.name); }
+      function rsay() { return String(recipe.say != null && recipe.say !== "" ? recipe.say : recipe.name); }
+      function vo(o, text) { return o && o.say != null && o.say !== "" ? subst(o.say) : subst(text); }
       function slotOf(id) { for (var i = 0; i < recipe.ingredients.length; i++) { var g = recipe.ingredients[i]; if (g.item === id || g.altOf === id) return g; } return null; }
       function resolve(id) { var g = slotOf(id); if (!g) return id; return chosen[g.item] || g.item; }
       // 문구 안의 {sausage} 같은 자리표시자를 실제 고른 재료 이름으로
@@ -61,25 +66,25 @@
           return easyIngredients().map(function (g, i) {
             var dec = recipe.decoys[i % recipe.decoys.length];
             var opts = shuffle([{ id: g.item, correct: true }, { id: dec, correct: false }], rand);
-            return mkPick(opts, fmt(T.pickOne, { n: iname(g.item), j: josa(iname(g.item), "을/를") }), false, [g]);
+            return mkPick(opts, fmt(T.pickOne, { n: iname(g.item), j: josa(iname(g.item), "을/를") }), false, [g], fmt(T.pickOne, { n: sname(g.item), j: josa(sname(g.item), "을/를") }));
           });
         }
         var opts = [];
         req.forEach(function (g) { opts.push({ id: g.item, correct: true }); if (g.altOf) opts.push({ id: g.altOf, correct: true }); });
         recipe.decoys.forEach(function (d) { opts.push({ id: d, correct: false }); });
-        return [mkPick(shuffle(opts, rand), fmt(T.pickAll, { r: recipe.name }), true, req)];
+        return [mkPick(shuffle(opts, rand), fmt(T.pickAll, { r: recipe.name }), true, req, fmt(T.pickAll, { r: rsay() }))];
       }
-      function mkPick(opts, prompt, multi, slots) {
-        return { kind: "pick", multi: multi, prompt: prompt, slots: slots, wrong: 0, hintOn: false, done: false,
-          options: opts.map(function (o) { return { id: o.id, label: iname(o.id), emoji: D.items[o.id].emoji, correct: o.correct }; }) };
+      function mkPick(opts, prompt, multi, slots, sayPrompt) {
+        return { kind: "pick", multi: multi, prompt: prompt, sayPrompt: sayPrompt, slots: slots, wrong: 0, hintOn: false, done: false,
+          options: opts.map(function (o) { return { id: o.id, label: iname(o.id), say: sname(o.id), emoji: D.items[o.id].emoji, correct: o.correct }; }) };
       }
       function prepTasks() {
         return prepList().filter(active).map(function (p) {
           var tgtId = resolve(p.target), tool = D.tools[p.tool];
           var n = Math.max(1, Math.min(p.toolDecoys.length, diff.toolChoices - 1));
-          var opts = shuffle([p.tool].concat(p.toolDecoys.slice(0, n)), rand).map(function (t) { return { id: t, label: D.tools[t].name, emoji: D.tools[t].emoji, correct: t === p.tool }; });
-          return { kind: "prep", id: p.id, prompt: subst(p.label), label: subst(p.label), options: opts, needsTarget: !settings.oneTapPrep, awaitTarget: false, toolId: null,
-            target: { id: tgtId, name: iname(tgtId), emoji: D.items[tgtId].emoji }, after: p.after + extraArt(p.extra), form: p.form,
+          var opts = shuffle([p.tool].concat(p.toolDecoys.slice(0, n)), rand).map(function (t) { return { id: t, label: D.tools[t].name, say: tsay(t), emoji: D.tools[t].emoji, correct: t === p.tool }; });
+          return { kind: "prep", id: p.id, prompt: subst(p.label), label: subst(p.label), sayLabel: vo(p, p.label), options: opts, needsTarget: !settings.oneTapPrep, awaitTarget: false, toolId: null,
+            target: { id: tgtId, name: iname(tgtId), say: sname(tgtId), emoji: D.items[tgtId].emoji }, after: p.after + extraArt(p.extra), form: p.form,
             safety: p.safety || tool.safety || null, wrong: 0, hintOn: false, done: false };
         });
       }
@@ -96,9 +101,9 @@
             decs = okd.slice(0, n);
           }
           var ids = shuffle([c.id].concat(decs), rand);
-          return { kind: "cook", id: c.id, prompt: T.cookQ, label: subst(c.label), art: c.art + extraArt(c.extra), stack: !!c.stack, heat: c.heat, time: c.time, timer: !!c.timer, awaitTimer: false,
+          return { kind: "cook", id: c.id, prompt: T.cookQ, label: subst(c.label), sayLabel: vo(c, c.label), art: c.art + extraArt(c.extra), stack: !!c.stack, heat: c.heat, time: c.time, timer: !!c.timer, awaitTimer: false,
             safety: c.safety || null, wrong: 0, hintOn: false, done: false,
-            options: ids.map(function (id) { return { id: id, label: subst(byId[id].label), emoji: first(byId[id].art), art: byId[id].art, correct: id === c.id }; }) };
+            options: ids.map(function (id) { return { id: id, label: subst(byId[id].label), say: vo(byId[id], byId[id].label), emoji: first(byId[id].art), art: byId[id].art, correct: id === c.id }; }) };
         });
       }
       function beginPhase(n) {
@@ -139,21 +144,21 @@
           if (!o.correct) return wrongRes(t);
           picked[id] = true; var g = slotOf(id); if (g) chosen[g.item] = id; t.wrong = 0; t.hintOn = false;
           var done = !t.multi; if (done) finishTask(t);
-          return { correct: true, done: done, canFinish: S.canFinishPick(), praise: [T.praiseHead, fmt(T.praisePick, { n: o.label, j: josa(o.label, "을/를") })] };
+          return { correct: true, done: done, canFinish: S.canFinishPick(), praise: [T.praiseHead, fmt(T.praisePick, { n: o.label, j: josa(o.label, "을/를") })], say: [T.praiseHead, fmt(T.praisePick, { n: o.say, j: josa(o.say, "을/를") })] };
         }
         if (t.kind === "prep") {
           if (t.awaitTarget || t.done) return { correct: true, already: true, praise: [] };
           if (!o.correct) return wrongRes(t);
           t.toolId = id; t.wrong = 0; t.hintOn = false;
           if (t.needsTarget) { t.awaitTarget = true; return { correct: true, done: false, awaitTarget: true, praise: [fmt(T.pickTarget, { n: t.target.name, j: josa(t.target.name, "을/를") })] }; }
-          finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo] };
+          finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo], say: [t.sayLabel, T.praiseDo] };
         }
         if (t.kind === "cook") {
           if (t.done || t.awaitTimer) return { correct: true, already: true, praise: [] };
           if (!o.correct) return wrongRes(t);
           t.wrong = 0; t.hintOn = false;
-          if (t.timer) { t.awaitTimer = true; return { correct: true, done: false, awaitTimer: true, praise: [t.label, T.timerNote] }; }
-          finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo] };
+          if (t.timer) { t.awaitTimer = true; return { correct: true, done: false, awaitTimer: true, praise: [t.label, T.timerNote], say: [t.sayLabel, T.timerNote] }; }
+          finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo], say: [t.sayLabel, T.praiseDo] };
         }
         return null;
       };
@@ -161,20 +166,21 @@
         var t = S.task(); if (!t || t.kind !== "prep") return null;
         if (t.done) return { correct: true, already: true, praise: [] };
         if (!t.awaitTarget) return { needTool: true, praise: [T.pickToolFirst] };
-        t.awaitTarget = false; finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo] };
+        t.awaitTarget = false; finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo], say: [t.sayLabel, T.praiseDo] };
       };
-      S.timerDone = function () { var t = S.task(); if (!t || !t.awaitTimer) return null; t.awaitTimer = false; finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo] }; };
+      S.timerDone = function () { var t = S.task(); if (!t || !t.awaitTimer) return null; t.awaitTimer = false; finishTask(t); return { correct: true, done: true, praise: [t.label, T.praiseDo], say: [t.sayLabel, T.praiseDo] }; };
       S.finishPick = function () { var t = S.task(); if (t && t.multi && S.canFinishPick()) { finishTask(t); return true; } return false; };
       // 다음 과제로. 단계가 끝나면 "phaseEnd"
       S.next = function () { S.idx++; return S.idx >= S.tasks.length ? "phaseEnd" : "task"; };
       S.doneIndex = function () { return S.tasks.filter(function (t) { return t.done; }).length; };
       S.summary = function () {
         var out = [];
-        prepList().filter(active).forEach(function (p) { out.push({ emoji: D.items[resolve(p.target)].emoji, text: subst(p.label) }); });
-        cookList().forEach(function (c) { out.push({ emoji: first(c.art), text: subst(c.label) }); });
+        prepList().filter(active).forEach(function (p) { out.push({ emoji: D.items[resolve(p.target)].emoji, text: subst(p.label), say: vo(p, p.label) }); });
+        cookList().forEach(function (c) { out.push({ emoji: first(c.art), text: subst(c.label), say: vo(c, c.label) }); });
         return out;
       };
       S.donePraise = function () { return [T.doneHead, fmt(T.doneLine, { r: recipe.name, j: josa(recipe.name, "을/를") })]; };
+      S.doneSay = function () { return [T.doneHead, fmt(T.doneLine, { r: rsay(), j: josa(rsay(), "을/를") })]; };   // 음성용 (요리 이름의 say 반영)
       beginPhase(1);
       return S;
     }

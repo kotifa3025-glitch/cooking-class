@@ -18,6 +18,7 @@
     maxCustomTotal: 100,        // 이 기기에 추가한 요리 전체 100개
     line: 20,                   // 학생 화면 한 줄 20자 (이모지 제외)
     rawChars: 60,               // 글 한 칸의 원래 길이 상한
+    say: 30,                    // 읽을 소리(say, 선택 항목)의 길이: 화면에는 나오지 않으므로 20자 규칙은 아니고 따로 상한만 둠
     recipeName: 11,             // "OO을 다 만들었어요"가 한 줄(20자)에 들어가는 길이
     itemName: 12,               // "OO을 잘 골랐어요"가 한 줄에 들어가는 길이
     emoji: 8, art: 16,          // 이모지 한 칸 / 그림 여러 개 칸 (코드 포인트 수)
@@ -60,6 +61,8 @@
     function chk(s, where) { var n = lineLen(s); if (n > LIMITS.line) errs.push(where + ": 20자 초과(" + n + ") \"" + s + "\""); }
     function nm(id) { return (D.items[id] || {}).name; }
     chk(r.name, W + " 이름"); if (r.intro != null) chk(r.intro, W + " 소개");
+    function sayChk(o, where) { if (o && o.say !== undefined && o.say !== null && (typeof o.say !== "string" || cpLen(o.say) > LIMITS.say || /[{}]/.test(o.say))) errs.push(where + ": 읽을 소리(say)는 " + LIMITS.say + "자까지의 글자예요"); }
+    sayChk(r, W);
     if (!r.id) errs.push(W + ": id 없음");
     if (!r.ingredients || !r.ingredients.length) errs.push(W + ": 재료 없음");
     if (!r.prep || !r.prep.length) errs.push(W + ": 손질 단계 없음");
@@ -80,7 +83,7 @@
     r.prep.forEach(function (p, i) {
       var w = W + " 손질" + (i + 1);
       if (sids[p.id]) errs.push(w + ": id 중복"); sids[p.id] = true;
-      [p.label, p.form].forEach(function (v) { chk(v, w); });
+      [p.label, p.form].forEach(function (v) { chk(v, w); }); sayChk(p, w);
       if (!D.items[p.target]) errs.push(w + ": 없는 대상 " + p.target);
       if (!D.tools[p.tool]) errs.push(w + ": 없는 도구 " + p.tool);
       if (!p.toolDecoys || p.toolDecoys.length < 2) errs.push(w + ": 도구 오답 2개 필요");
@@ -93,7 +96,7 @@
     (r.choices || []).forEach(function (c) { cids[c.id] = true; chk(c.label, W + " 보기 " + c.id); if (!c.art) errs.push(W + " 보기 " + c.id + ": art 없음"); });
     r.cook.forEach(function (c, i) {
       var w = W + " 요리" + (i + 1);
-      chk(c.label, w);
+      chk(c.label, w); sayChk(c, w);
       if (!c.art) errs.push(w + ": art 없음");
       if ([0, 1, 2, 3].indexOf(c.heat) < 0) errs.push(w + ": heat 0~3");
       if (!(c.time === null || TIME_KEYS.indexOf(c.time) >= 0)) errs.push(w + ": time 값 오류");
@@ -133,8 +136,10 @@
   }
   function checkTexts(T, errs) { Object.keys(T).forEach(function (k) { if (k.indexOf("t_") !== 0) { var n = lineLen(T[k]); if (n > LIMITS.line) errs.push("texts." + k + ": 20자 초과(" + n + ") \"" + T[k] + "\""); } }); }
   function checkItems(D, errs) {
+    Object.keys(D.tools || {}).forEach(function (k) { var v = D.tools[k]; if (v && v.say !== undefined && v.say !== null && (typeof v.say !== "string" || cpLen(v.say) > LIMITS.say)) errs.push("tools." + k + ": 읽을 소리(say)는 " + LIMITS.say + "자까지의 글자예요"); });
     Object.keys(D.items).forEach(function (k) {
       var v = D.items[k]; if (!v.name || !v.emoji) errs.push("items." + k + " 이름/이모지 없음");
+      if (v.say !== undefined && v.say !== null && (typeof v.say !== "string" || cpLen(v.say) > LIMITS.say)) errs.push("items." + k + ": 읽을 소리(say)는 " + LIMITS.say + "자까지의 글자예요");
       var n = lineLen(v.name); if (n > LIMITS.line) errs.push("items." + k + ": 20자 초과(" + n + ")");
     });
   }
@@ -167,6 +172,16 @@
       if (!isEmojiStr(s)) { E(step, path, where + ": 이모지(그림 글자)만 쓸 수 있어요"); return ""; }
       return s;
     }
+    // 읽을 소리(선택): 화면에는 나오지 않는 음성 전용 글. 비워 두면 화면 글을 그대로 읽는다. 길이 상한만 검사
+    function sayText(step, path, where, v) {
+      if (v == null || v === "") return "";
+      if (typeof v !== "string") { E(step, path, where + ": 글자가 아니에요"); return ""; }
+      if (v.length > 400) { E(step, path, where + ": 너무 길어요"); return ""; }
+      var t = clean(v);
+      if (cpLen(t) > LIMITS.say) { E(step, path, where + ": 읽을 소리는 " + LIMITS.say + "자까지 쓸 수 있어요"); return ""; }
+      if (/[{}]/.test(t)) { E(step, path, where + ": { } 는 쓸 수 없어요"); return ""; }
+      return t;
+    }
     function bool(step, path, where, v, def) {
       if (v === undefined || v === null) return def;
       if (typeof v !== "boolean") { E(step, path, where + ": 켬/끔 값이 맞지 않아요"); return def; }
@@ -188,6 +203,7 @@
     out.name = text(1, "name", "음식 이름", rd(raw, "name"), { max: LIMITS.recipeName, required: true });
     out.emoji = emoji(1, "emoji", "음식 그림", rd(raw, "emoji"), { required: true });
     out.intro = text(1, "intro", "소개", rd(raw, "intro"));
+    var rsy = sayText(1, "say", "음식 이름 읽을 소리", rd(raw, "say")); if (rsy) out.say = rsy;
     var ves = rd(raw, "vessel");
     if (ves === undefined || ves === null || ves === "") out.vessel = "🍳";
     else if (typeof ves === "string" && VESSELS.indexOf(ves) >= 0) out.vessel = ves;
@@ -218,6 +234,8 @@
         if (!o.required) E(2, p + ".altName", w + ": 선택 재료에는 또는 재료를 쓸 수 없어요");
       }
       o.altName = an; o.altEmoji = ae;
+      var isy = sayText(2, p + ".say", w + " 읽을 소리", rd(g, "say")); if (isy) o.say = isy;
+      var asy = sayText(2, p + ".altSay", w + " 또는 재료 읽을 소리", rd(g, "altSay")); if (asy) o.altSay = asy;
       usedName(2, p + ".name", w, o.name); usedName(2, p + ".altName", w, an);
       byId[o.id] = o; out.ingredients.push(o);
     });
@@ -260,6 +278,7 @@
       });
       o.after = emoji(4, p + ".after", w + " 손질 뒤 그림", rd(s, "after"), { max: LIMITS.art });
       o.form = text(4, p + ".form", w + " 손질 뒤 설명", rd(s, "form"));
+      var psy = sayText(4, p + ".say", w + " 읽을 소리", rd(s, "say")); if (psy) o.say = psy;
       var ex = rd(s, "extra"); if (ex === undefined || ex === null) ex = "";
       if (ex !== "" && (typeof ex !== "string" || !has.call(byId, ex) || byId[ex].required)) { E(4, p + ".extra", w + ": 더할 선택 재료를 다시 골라 주세요"); ex = ""; }
       o.extra = ex;
@@ -275,6 +294,7 @@
       o.label = text(5, p + ".label", w + " 문구", rd(s, "label"), { required: true });
       if (o.label) { if (labels[o.label]) E(5, p + ".label", w + ": 같은 문구가 또 있어요"); labels[o.label] = true; }
       o.art = emoji(5, p + ".art", w + " 그림", rd(s, "art"), { required: true, max: LIMITS.art });
+      var csy = sayText(5, p + ".say", w + " 읽을 소리", rd(s, "say")); if (csy) o.say = csy;
       var heat = rd(s, "heat"); if (heat === undefined || heat === null) heat = 0;
       if (typeof heat !== "number" || heat !== Math.floor(heat) || heat < 0 || heat > 3) { E(5, p + ".heat", w + ": 불 세기를 다시 골라 주세요"); heat = 0; }
       o.heat = heat;
@@ -321,9 +341,9 @@
     var pfx = c.id.replace(/-/g, "_"), items = {}, itemOf = {}, altOf = {};
     var toolIds = Object.keys(D.tools);
     var ingredients = c.ingredients.map(function (g) {
-      var k = pfx + "_" + g.id; items[k] = { name: g.name, emoji: g.emoji }; itemOf[g.id] = k;
+      var k = pfx + "_" + g.id; items[k] = { name: g.name, emoji: g.emoji }; itemOf[g.id] = k; if (g.say) items[k].say = g.say;
       var o = { item: k, required: g.required };
-      if (g.altName) { var ka = k + "__alt"; items[ka] = { name: g.altName, emoji: g.altEmoji }; o.altOf = ka; altOf[g.id] = ka; }
+      if (g.altName) { var ka = k + "__alt"; items[ka] = { name: g.altName, emoji: g.altEmoji }; if (g.altSay) items[ka].say = g.altSay; o.altOf = ka; altOf[g.id] = ka; }
       return o;
     });
     var decoys = c.decoys.map(function (d, i) { var k = pfx + "__d" + (i + 1); items[k] = { name: d.name, emoji: d.emoji }; return k; });
@@ -334,6 +354,7 @@
       AUTO_TOOLS.concat(toolIds).forEach(function (t) { if (dec.length < 2 && t !== s.tool && dec.indexOf(t) < 0 && D.tools[t]) dec.push(t); });
       var o = { id: "p" + (i + 1), label: s.label, target: tgt, tool: s.tool, toolDecoys: dec.slice(0, 2),
         after: s.after || items[tgt].emoji, form: s.form || "잘 됐어요" };
+      if (s.say) o.say = s.say;
       if (s.only) o.only = s.only === "alt" ? altOf[s.target] : itemOf[s.target];
       var ex = extraOf(s.extra); if (ex) o.extra = ex;
       return o;
@@ -350,12 +371,14 @@
       others.sort(function (a, b) { var da = Math.abs(a - i), db = Math.abs(b - i); return db - da || b - a; });
       for (var q = 0; q < others.length && decoys.length < LIMITS.stepDecoys; q++) decoys.push("c" + (others[q] + 1));
       var o = { id: cid, label: s.label, art: s.art, heat: s.heat, time: s.time, safety: s.safety, decoys: decoys };
+      if (s.say) o.say = s.say;
       if (s.stack) o.stack = true; if (s.timer) o.timer = true;
       var ex = extraOf(s.extra); if (ex) o.extra = ex;
       return o;
     });
     var recipe = { id: c.id, name: c.name, emoji: c.emoji, intro: c.intro || (c.name + " 만들기"), vessel: c.vessel, custom: true,
       ingredients: ingredients, decoys: decoys, prep: prep, cook: cook, result: { emoji: c.emoji } };
+    if (c.say) recipe.say = c.say;
     var ez = {};   // 쉬움 표시를 한 항목만 모아 엔진용 easy로 (표시가 없는 칸은 엔진이 자동으로 줄임)
     var ei = c.ingredients.filter(function (g) { return g.easy; }).map(function (g) { return itemOf[g.id]; });
     var ep = []; c.prep.forEach(function (s, i) { if (s.easy) ep.push("p" + (i + 1)); });

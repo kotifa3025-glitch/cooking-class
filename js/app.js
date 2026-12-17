@@ -35,6 +35,7 @@
       else if (p[0] === "foodnew") sc.foodNew();
       else if (p[0] === "fooddel") sc.foodDel(p[1]);
       else if (p[0] === "pack") sc.pack();
+      else if (p[0] === "audit") sc.audit();
       else sc.start();
     } catch (err) { showFatal("화면을 열 수 없어요. recipes.js 문법 확인: " + err.message); }
   }
@@ -45,6 +46,14 @@
   }
   window.addEventListener("error", function (ev) { showFatal("오류가 있어요. recipes.js 문법 확인 (" + (ev.message || "") + ")"); });
   window.addEventListener("hashchange", route);
+  // 브라우저는 사용자가 화면을 누르기 전에는 소리를 막는다. 페이지를 연 뒤 처음 누르거나 키를 누를 때 소리를 허용하고,
+  // 시작 화면이면 안내를 읽는다(글 읽기 도움이 켜져 있을 때). 시작 버튼·🔊를 누른 경우는 그 동작이 따로 읽는다.
+  function firstGesture(e) {
+    document.removeEventListener("pointerdown", firstGesture, true); document.removeEventListener("keydown", firstGesture, true);
+    var was = A.speech.started(); A.speech.unlock();
+    if (!was && A.ui.onFirstGesture) A.ui.onFirstGesture(e);
+  }
+  document.addEventListener("pointerdown", firstGesture, true); document.addEventListener("keydown", firstGesture, true);
   document.getElementById("btnHome").addEventListener("click", function () { A.speech.stop(); A.go("#/start"); });
   document.getElementById("btnListen").addEventListener("click", function () { A.ui.listen(); });
   document.getElementById("btnHint").addEventListener("click", function () { A.ui.hint(); });

@@ -1,7 +1,8 @@
 /* screens.js - 화면 렌더 (시작/선택/활동/완성/기록/선생님). 요리별 if 없음, 데이터만 사용 */
 (function () {
   var A = window.CookApp, D = window.COOK_DATA, TX = window.COOK_TEXT, T = A.T;
-  var ui = A.ui = { S: null, msg: null, phaseEnd: false, look: {}, basket: [], timers: [], stamped: false, fx: false, speech: "", hintFn: null, pre: "", readKey: "", readDone: {} };
+  var Sc = A.Script;
+  var ui = A.ui = { S: null, msg: null, phaseEnd: false, look: {}, basket: [], timers: [], stamped: false, fx: false, speech: "", hintFn: null, pre: [], readKey: "", readDone: {}, screen: "" };
 
   function h(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -23,13 +24,15 @@
     r.classList.toggle("font-large", s.fontSize === "large"); r.classList.toggle("reduced-motion", !!s.reducedMotion);
     r.classList.toggle("read-help", !!s.readHelp);   // 글 읽기 도움: 그림은 키우고 글자는 줄임
   };
-  /* ---------- 글 읽기 도움 (선생님 설정, 기본 꺼짐) ---------- */
-  function help() { return !!settings().readHelp; }
+  /* ---------- 글 읽기 도움 (선생님 설정: 자동/켬/끔. 자동은 쉬움이면 켜짐) ---------- */
+  // 읽을 문장은 모두 js/script.js(소리 대본)에서 만든다. 여기서는 언제 읽을지만 정한다.
+  function clean1(x) { return Sc.clean(x); }
+  function help() { return !!settings().readHelp; }   // 지금 실제로 켜져 있는지 (설정 + 난이도를 매번 새로 읽음: 난이도를 바꾸면 바로 반영)
   // 🔊 단추: 눌러서 글을 바로 읽어 준다 (직접 누른 것이므로 force)
-  function sayBtn(textFn) {
-    return h("button", { type: "button", class: "btn say-btn", "aria-label": T("sayLabel"), onclick: function (e) { if (e && e.stopPropagation) e.stopPropagation(); A.speech.speak(textFn(), true); } }, [sp("", "🔊", true)]);
+  function sayBtn(textFn, cls) {
+    return h("button", { type: "button", class: "btn say-btn" + (cls ? " " + cls : ""), "aria-label": T("sayLabel"), onclick: function (e) { if (e && e.stopPropagation) e.stopPropagation(); A.speech.speak(textFn(), true); } }, [sp("", "🔊", true)]);
   }
-  var SAY_SEL = ".prompt, .select h1, .start h1, .start .hello, .start .note, .hintline, .safety, .adult";
+  var SAY_SEL = ".prompt, .select h1, .start h1, .start .hello, .start .note, .record h1, .hintline, .safety, .adult";
   // 글이 있는 곳마다 🔊를 붙이고, 글을 눌러도 읽게 한다 (아직 화면에 올리기 전의 node에서 한다)
   function decorate(node) {
     var i, els = node.querySelectorAll(SAY_SEL);
@@ -40,19 +43,24 @@
       el.classList.add("say-text"); el.addEventListener("click", function () { A.speech.speak(fn(), true); });
     })(els[i]);
     var lis = node.querySelectorAll(".summary li");
-    for (i = 0; i < lis.length; i++) (function (li) { li.classList.add("say-text"); li.appendChild(sayBtn(function () { return li.textContent; })); li.addEventListener("click", function () { A.speech.speak(li.textContent, true); }); })(lis[i]);
+    for (i = 0; i < lis.length; i++) (function (li) { var fn = function () { return li.getAttribute("data-say") || li.textContent; }; li.classList.add("say-text"); li.appendChild(sayBtn(fn)); li.addEventListener("click", function () { A.speech.speak(fn(), true); }); })(lis[i]);
   }
   // 글 읽기 도움의 자동 읽기: 화면이 바뀔 때마다 질문·안내·안전 안내를 한 번의 연속 음성으로 읽는다.
-  // 같은 화면(readKey)을 다시 그릴 때는 이미 읽은 같은 문구를 또 읽지 않는다. 카드를 눌러 고른 이름(ui.pre)은 맨 앞에 붙여 한 번에 읽는다.
+  // 같은 화면(readKey)을 다시 그릴 때는 이미 읽은 같은 문구를 또 읽지 않는다. 카드를 눌러 고른 이름과 짧은 칭찬(ui.pre)은 맨 앞에 붙여 한 번에 읽는다.
   function helpRead(o) {
+    if (!A.speech.willAuto()) return;   // 첫 터치 전이거나 읽을 수 없는 기기: 읽은 것으로 표시하지 않는다
     var segs = o.segs || [{ k: "x", t: ui.speech }], key = o.readKey || ("s:" + ui.speech), out = [];
     if (ui.readKey !== key) { ui.readKey = key; ui.readDone = {}; }
     segs.forEach(function (g) { if (!g || !g.t || ui.readDone[g.k] === g.t) return; ui.readDone[g.k] = g.t; out.push(g.t); });
-    var text = (ui.pre ? [ui.pre] : []).concat(out).join(". ");
+    var text = Sc.join(ui.pre.concat(out));
     if (text) A.speech.speak(text, false, true);
   }
-  // 카드·보기를 눌렀을 때 이름 읽기: 틀리면 바로, 맞으면 다음 화면의 읽기에 붙여서(소리가 끊기지 않게)
-  function hsay(label, correct) { if (!help() || !label) return; if (correct) ui.pre = label; else A.speech.speak(label, true); }
+  // 카드·보기를 눌렀을 때: 틀리면 이름 + "다시 해볼까요?"를 바로 (눌 때마다, 앞의 소리는 끊고 새로 읽음), 맞으면 이름 + 짧은 칭찬을 다음 읽기에 붙임(소리가 끊기지 않게)
+  function hwrong(name) { if (help() && name) A.speech.speak(Sc.join(Sc.reactWrong(name)), true); }
+  function hspeak(parts) { if (help()) A.speech.speak(Sc.join(parts), true); }
+  function hright(name, withPraise) { if (help()) ui.pre = Sc.reactRight(name, withPraise).filter(Boolean); }
+  // 칭찬을 읽는 동안은 다음 화면으로 넘기지 않는다 (읽는 중이면 최대 4초 더 기다림)
+  function afterSpeech(fn) { var tries = 0; later(function chk() { if (help() && A.speech.busy() && tries++ < 20) later(chk, 200); else fn(); }, 1500); }
   function readKeyOf() { var S = ui.S; return S ? S.recipe.id + ":" + S.phase + ":" + S.idx : ""; }
   function recipeById(id) { var r = null; D.recipes.forEach(function (x) { if (x.id === id) r = x; }); if (!r && D.preview && D.preview.id === id) r = D.preview; return r; }
   function setProgress(phase) {
@@ -69,7 +77,8 @@
     if (o.phase && ui.S && ui.S.recipe.preview) node.insertBefore(h("div", { class: "previewbar", role: "note", text: T("previewNote") }), node.firstChild);   // 교사 미리 해보기
     if (help() && (o.say || o.phase)) decorate(node);
     var m = main(); m.textContent = ""; m.appendChild(node); setProgress(o.phase || 0); setHint(o.hint || null);
-    ui.speech = o.speech || "";
+    ui.speech = o.speech != null ? o.speech : (o.segs ? Sc.segsText(o.segs) : ""); ui.screen = o.screen || "";
+    if (help() && o.noSpeak) A.speech.stop();   // 소리 없는 화면으로 옮기면 앞의 소리는 멈춘다
     var f = o.focus === undefined ? node.querySelector("[tabindex='-1']") : o.focus;
     if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
     if (!o.noScroll) window.scrollTo(0, 0);
@@ -81,13 +90,13 @@
       else {
         var q = !ui.qDone, sf = !!o.extra && !ui.sDone;
         if (q) ui.qDone = true; if (sf) ui.sDone = true;
-        if (q && sf) A.speech.speak(ui.speech, false);
+        if (q && sf) A.speech.speak(Sc.join([o.qtext || ui.speech, o.extra]), false);
         else if (q) A.speech.speak(o.qtext || ui.speech, false);
         else if (sf) A.speech.speak(o.extra, false);
       }
     }
     if (!(ui.speech && !o.noSpeak)) ui.readKey = "";   // 소리 없는 화면을 거치면 다시 돌아왔을 때 처음처럼 읽는다
-    ui.pre = "";
+    ui.pre = [];
     updateListenWarn();
   }
   function updateListenWarn() {
@@ -100,11 +109,11 @@
   function fillFeedback(f) {
     f.textContent = ""; f.className = "feedback" + (ui.msg ? (ui.msg.kind === "oops" ? " oops" : " good") : "");
     if (ui.msg) ui.msg.lines.forEach(function (l, i) { f.appendChild(h("span", { class: "l" + (i + 1), text: l })); });
-    if (ui.msg && help()) f.appendChild(sayBtn(function () { return ui.msg ? ui.msg.lines.join(". ") : ""; }));
+    if (ui.msg && help()) f.appendChild(sayBtn(function () { return ui.msg ? Sc.join(ui.msg.say || ui.msg.lines) : ""; }));
   }
   function feedbackNode() {
     var f = h("div", { class: "feedback", id: "feedback" }); fillFeedback(f);
-    f.addEventListener("click", function (e) { if (help() && ui.msg && !(e.target.closest && e.target.closest("button"))) A.speech.speak(ui.msg.lines.join(". "), true); });
+    f.addEventListener("click", function (e) { if (help() && ui.msg && !(e.target.closest && e.target.closest("button"))) A.speech.speak(Sc.join(ui.msg.say || ui.msg.lines), true); });
     return f;
   }
   function say(lines, kind) {
@@ -146,13 +155,23 @@
     w.appendChild(h("label", { for: "nameInput", class: "hello", text: T("namePrompt") }));
     w.appendChild(h("div", {}, [h("input", { id: "nameInput", type: "text", maxlength: "10", autocomplete: "off", value: nm, "aria-describedby": "nameNote" })]));
     w.appendChild(h("p", { class: "note", id: "nameNote", text: T("nameNote") }));
+    if (help()) w.appendChild(h("div", { class: "say-row" }, [h("button", { type: "button", class: "btn say-btn say-big", id: "btnIntro", "aria-label": T("introLabel"), onclick: function () { A.speech.unlock(); A.speech.speak(ui.startIntro(), true); } }, [sp("", "🔊", true), sp("", T("introLabel"))])]));   // 시작 버튼 바로 앞의 큰 🔊: 안내를 한 번에 읽어 줌 (브라우저는 처음 누르기 전에는 소리를 막음)
     w.appendChild(h("button", { type: "button", class: "btn btn-primary btn-xl", id: "btnStart", onclick: function () {
       A.store.setName(document.getElementById("nameInput").value); A.sound.unlock(); A.speech.unlock(); A.go("#/select"); } }, [sp("", "▶", true), sp("", T("start"))]));
     if (A.dataErrors && A.dataErrors.length) w.appendChild(h("div", { class: "dataerr", role: "alert", text: T("dataError") + ": " + A.dataErrors.slice(0, 3).join(" / ") }));
     if (A.speech.status() !== "ready") w.appendChild(h("p", { class: "note", text: "⚠️ " + T("noKoVoice") }));
     w.appendChild(h("div", { class: "teacher-link" }, [h("button", { type: "button", class: "btn btn-small", id: "btnTeacher", onclick: function () { A.go("#/teacher"); } }, [sp("", "⚙️", true), sp("", T("teacher"))])]));
-    show(w, { noSpeak: true, say: true });
+    var intro = ui.startIntro();   // 화면을 열 때: 이미 소리가 허용된 뒤(처음으로 돌아온 경우)에만 자동으로 읽는다. 처음 열었을 때는 첫 터치(app.js)나 🔊에서 읽는다
+    show(w, { speech: intro, segs: [{ k: "intro", t: intro }], readKey: "start", screen: "start", noSpeak: !(help() && A.speech.started()), say: true });
   }
+  ui.startIntro = function () { return Sc.startIntro(!!A.store.name()); };
+  // 페이지를 연 뒤 처음 화면을 눌렀을 때(app.js가 부름): 시작 화면이고 글 읽기 도움이 켜져 있으면 안내를 읽는다. 버튼·글을 누른 것이면 그 동작이 따로 처리함
+  ui.onFirstGesture = function (e) {
+    if (ui.screen !== "start" || !help()) return;
+    var t = e && e.target, el = t && t.closest ? t.closest("button, .say-text, a") : null;
+    if (el) return;
+    A.speech.speak(ui.startIntro(), true);
+  };
 
   /* ---------- 나의 요리판 ---------- */
   // 켜져 있으면 { n, filled, full, emoji, text }. 꺼져 있으면 null. 칸 수를 줄여 이미 넘었으면 가득 찬 것으로 본다
@@ -162,7 +181,7 @@
     return { n: s.questCount, filled: f, full: f >= s.questCount, emoji: s.rewardEmoji, text: s.rewardText || T("rewardDefault") };
   }
   function qline(qi) { return qi.full ? T("questFull") : T("questLine", { n: qi.n }); }
-  function qsay(qi) { return qi.full ? T("questFull") : A.TS("questLine", { n: qi.n }); }   // 음성용: 숫자를 우리말로 ("요리 세 개를 만들면 선물")
+  function qsay(qi) { return Sc.questSay(qi.n, qi.full); }   // 음성용: 숫자를 우리말로 ("요리 세 개를 만들면 선물")
   // 별 칸 N개 + 끝의 보상 그림. pop: 방금 채워진 칸 번호(은은하게 나타남, 움직임 줄이기 시 정지)
   function questBoard(qi, o) {
     o = o || {};
@@ -193,7 +212,7 @@
     var g = h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))" });
     D.recipes.forEach(function (r, i) {
       var done = !!st[r.id];
-      var b = h("button", { type: "button", class: "card dish c" + (i % 4), "data-recipe": r.id, "aria-label": r.name + (done ? ", 다 했어요" : "") + ", 누르면 시작해요", onclick: function () { hsay(r.name, true); A.go("#/cook/" + r.id + "/1"); } },
+      var b = h("button", { type: "button", class: "card dish c" + (i % 4), "data-recipe": r.id, "aria-label": r.name + (done ? ", 다 했어요" : "") + ", 누르면 시작해요", onclick: function () { hright(Sc.cardName({ label: r.name, say: r.say }), false); A.go("#/cook/" + r.id + "/1"); } },
         [sp("emo", r.emoji, true), sp("lbl", r.name)]);
       if (help()) b.appendChild(sp("say-ico", "🔊", true));
       if (done) { b.appendChild(sp("stamp", "⭐", true)); b.appendChild(sp("tag", T("doneCard"))); }
@@ -217,9 +236,9 @@
       h("button", { type: "button", class: "btn", id: "btnRecord", onclick: function () { A.go("#/record"); } }, [sp("", "📄", true), sp("", T("record"))]),
       h("button", { type: "button", class: "btn", id: "btnReset", onclick: function () { ui.resetBack = "#/select"; A.go("#/reset"); } }, [sp("", "🔄", true), sp("", T("reset"))])]));
     w.appendChild(h("p", { class: "adult", text: T("adult") }));
-    var sq = T("selectQ"), segs = [{ k: "q", t: sq }];
+    var sq = Sc.v("selectQ"), segs = [{ k: "q", t: sq }];
     if (qi) segs.push({ k: "quest", t: qintro ? qsay(qi) : "" });
-    show(w, { speech: sq + (qi ? " " + qsay(qi) : ""), autoText: sq + (qintro ? " " + qsay(qi) : ""), segs: segs, readKey: "select", say: true });
+    show(w, { speech: Sc.join([sq, qi ? qsay(qi) : ""]), autoText: Sc.join([sq, qintro ? qsay(qi) : ""]), segs: segs, readKey: "select", screen: "select", say: true });
     if (qintro && A.speech.willAuto()) A.store.markQuestIntro();
   }
 
@@ -242,7 +261,7 @@
   function hintBtn(S) {
     return function () {
       if (!S.task()) return;
-      if (S.useHint() == null) { say([T("noHint")], "oops"); return; }
+      if (S.useHint() == null) { say([T("noHint")], "oops"); hspeak([Sc.v("noHint")]); return; }
       refreshGlow();
     };
   }
@@ -284,7 +303,8 @@
       dock.appendChild(fb);
     }
     w.appendChild(dock);
-    show(w, { phase: 1, hint: hintBtn(S), speech: t.prompt, question: true, qtext: t.prompt, focus: null, noScroll: focusIdx !== undefined, readKey: readKeyOf(), segs: [{ k: "q", t: t.prompt }] });
+    var sg = Sc.segsPick(t);
+    show(w, { phase: 1, hint: hintBtn(S), question: true, qtext: sg[0].t, focus: null, noScroll: focusIdx !== undefined, readKey: readKeyOf(), segs: sg });
     var tgt;
     if (ui.phaseEnd && document.getElementById("btnFinish")) tgt = document.getElementById("btnFinish");
     else if (focusIdx !== undefined) { var bs = grid.querySelectorAll("button:not(:disabled)"); tgt = bs[Math.min(focusIdx, bs.length - 1)] || document.getElementById("btnFinish"); }
@@ -297,9 +317,9 @@
     var btns = Array.prototype.slice.call(el.parentNode.querySelectorAll("button:not(:disabled)")), idx = btns.indexOf(el);
     var r = S.choose(o.id); if (!r) return;
     if (r.already) { say(r.praise, "good"); return; }
-    if (!r.correct) { hsay(o.label, false); wrongFx(el); return; }
-    hsay(o.label, true);
-    A.sound.ding(); ui.basket.push(o.emoji); ui.msg = { lines: r.praise, kind: "good" }; live(r.praise.join(" "));
+    if (!r.correct) { hwrong(Sc.cardName(o)); wrongFx(el); return; }
+    hright(Sc.cardName(o), true);
+    A.sound.ding(); ui.basket.push(o.emoji); ui.msg = { lines: r.praise, say: r.say, kind: "good" }; live(r.praise.join(" "));
     if (r.done) afterDone(); else renderPick(idx);
   }
 
@@ -307,7 +327,7 @@
     var S = ui.S, t = S.task(), d = S.diff, w = h("section", { class: "act" });
     w.appendChild(h("h1", { class: "prompt", id: "prompt", tabindex: "-1", text: t.prompt }));
     if (t.safety) w.appendChild(safetyBand(t.safety));
-    var instr = t.done ? t.form : t.awaitTarget ? T("pickTarget", { n: t.target.name, j: A.josa(t.target.name, "을/를") }) : T("pickTool");
+    var instr = Sc.prepInstr(t, Sc.prepMode(t)).screen;
     w.appendChild(h("p", { class: "hintline", id: "instr", text: instr }));
     var look = ui.look[t.target.id] || t.target.emoji, stage = h("div", { class: "stage" });
     var tg = h("button", { type: "button", class: "card target" + (t.done ? " morph" : ""), "data-id": "@target", "aria-label": t.target.name + " 누르기" }, [sp("big", t.done ? t.after : look, true), sp("lbl", t.target.name)]);
@@ -325,8 +345,8 @@
       w.appendChild(h("div", { class: "dots", role: "img", "aria-label": "끝낸 손질 " + S.doneIndex() + "개 중 " + S.tasks.length + "개" }, [sp("", dn, true), sp("", " (" + S.doneIndex() + "/" + S.tasks.length + ")")]));
     }
     if (ui.phaseEnd) w.appendChild(h("div", { class: "btn-bar" }, [h("button", { type: "button", class: "btn btn-xl btn-ok", id: "btnNext", onclick: function () { toPhase(3); } }, [sp("", "🍳", true), sp("", T("toCook"))])]));
-    show(w, { phase: 2, hint: hintBtn(S), speech: t.prompt + (t.safety ? ". " + T("safety") : ""), question: true, qtext: t.prompt, extra: t.safety ? T("safety") : "", focus: null, noScroll: true,
-      readKey: readKeyOf(), segs: [{ k: "q", t: t.prompt }, { k: "i", t: instr }, { k: "s", t: t.safety ? T("safety") : "" }] });
+    var sg = Sc.segsPrep(t);
+    show(w, { phase: 2, hint: hintBtn(S), question: true, qtext: sg[0].t, extra: sg[2].t, focus: null, noScroll: true, readKey: readKeyOf(), segs: sg });
     var f = ui.phaseEnd ? document.getElementById("btnNext") : document.getElementById("prompt");
     if (f) f.focus({ preventScroll: true });
     refreshGlow();
@@ -334,23 +354,24 @@
   function onTool(o, el) {
     var S = ui.S, t = S.task(); if (!t || t.done) return;
     var r = S.choose(o.id); if (!r || r.already) return;
-    if (!r.correct) { hsay(o.label, false); wrongFx(el); return; }
-    hsay(o.label, true);
-    A.sound.ding(); ui.msg = { lines: r.praise, kind: "good" };
+    if (!r.correct) { hwrong(Sc.cardName(o)); wrongFx(el); return; }
+    hright(Sc.cardName(o), !!r.done);   // 손질이 끝나면 이름 + 칭찬, 아직 재료를 눌러야 하면 이름 + 다음 안내
+    A.sound.ding(); ui.msg = { lines: r.praise, say: r.say, kind: "good" };
     if (r.done) completePrep(t); else { renderPrep(); live(r.praise.join(" ")); }
   }
   function onTarget(el) {
     var S = ui.S, t = S.task(); if (!t) return;
     var r = S.tapTarget(); if (!r || r.already) return;
-    if (r.needTool) { hsay(t.target.name, false); say(r.praise, "oops"); A.sound.pong(); shake(el); return; }
-    hsay(t.target.name, true);
-    A.sound.ding(); ui.msg = { lines: r.praise, kind: "good" }; completePrep(t);
+    var tn = clean1(t.target.say != null ? t.target.say : t.target.name);
+    if (r.needTool) { hspeak([tn, Sc.v("pickToolFirst")]); say(r.praise, "oops"); A.sound.pong(); shake(el); return; }
+    hright(tn, true);
+    A.sound.ding(); ui.msg = { lines: r.praise, say: r.say, kind: "good" }; completePrep(t);
   }
   function completePrep(t) {
     var S = ui.S; ui.look[t.target.id] = t.after;
     if (S.idx >= S.tasks.length - 1) { ui.phaseEnd = true; renderPrep(); live(ui.msg.lines.join(" ")); return; }
     renderPrep(); live(ui.msg.lines.join(" "));
-    later(function () { S.next(); ui.msg = null; renderPrep(); }, 1500);   // 변화 애니메이션을 보여 준 뒤 자동으로 다음 (1.5초)
+    afterSpeech(function () { S.next(); ui.msg = null; renderPrep(); });   // 변화 애니메이션을 보여 준 뒤 자동으로 다음 (1.5초, 칭찬을 읽는 중이면 끝날 때까지 조금 더)
   }
 
   function heatChip(t) {
@@ -376,7 +397,7 @@
       w.appendChild(h("div", { class: "clock", "aria-hidden": "true" }, [h("i")]));
       w.appendChild(h("p", { class: "hintline", text: T("timerNote") }));
       w.appendChild(h("div", { class: "btn-bar" }, [h("button", { type: "button", class: "btn btn-xl btn-ok", "data-id": "@timer", id: "btnTimer", onclick: function () {
-        var r = S.timerDone(); if (!r) return; A.sound.ding(); ui.msg = { lines: r.praise, kind: "good" }; afterDone(); } }, [sp("", "⏱️", true), sp("", T("timerDone"))])]));
+        var r = S.timerDone(); if (!r) return; A.sound.ding(); ui.msg = { lines: r.praise, say: r.say, kind: "good" }; hright("", true); afterDone(); } }, [sp("", "⏱️", true), sp("", T("timerDone"))])]));
     } else if (!ui.phaseEnd) {
       var o = h("div", { class: "opts-cook", role: "group", "aria-label": "보기" });
       t.options.forEach(function (op) {
@@ -387,17 +408,17 @@
     }
     w.appendChild(feedbackNode());
     if (ui.phaseEnd) w.appendChild(h("div", { class: "btn-bar" }, [h("button", { type: "button", class: "btn btn-xl btn-ok", id: "btnNext", onclick: function () { toPhase(4); } }, [sp("", "🎉", true), sp("", T("next"))])]));
-    show(w, { phase: 3, hint: hintBtn(S), speech: (ui.phaseEnd ? t.label : T("cookQ")) + (t.safety && !ui.phaseEnd ? ". " + T("safety") : ""), question: !ui.phaseEnd, qtext: T("cookQ"), extra: t.safety && !ui.phaseEnd ? T("safety") : "", focus: null, noScroll: true,
-      readKey: readKeyOf(), segs: [{ k: "q", t: ui.phaseEnd ? t.label : T("cookQ") }, { k: "i", t: t.awaitTimer ? T("timerNote") : "" }, { k: "s", t: t.safety && !ui.phaseEnd ? T("safety") : "" }] });
+    var sg = Sc.segsCook(t, ui.phaseEnd);
+    show(w, { phase: 3, hint: hintBtn(S), question: !ui.phaseEnd, qtext: Sc.v("cookQ"), extra: sg[2].t, focus: null, noScroll: true, readKey: readKeyOf(), segs: sg });
     var f = ui.phaseEnd ? document.getElementById("btnNext") : t.awaitTimer ? document.getElementById("btnTimer") : document.getElementById("prompt");
     if (f) f.focus({ preventScroll: true });
     refreshGlow();
   }
   function onCook(op, el) {
     var S = ui.S, r = S.choose(op.id); if (!r || r.already) return;
-    if (!r.correct) { hsay(op.label, false); wrongFx(el); return; }
-    hsay(op.label, true);
-    A.sound.ding(); ui.msg = { lines: r.praise, kind: "good" }; live(r.praise.join(" "));
+    if (!r.correct) { hwrong(Sc.cardName(op)); wrongFx(el); return; }
+    hright(Sc.cardName(op), !r.awaitTimer);   // 시계를 기다리는 단계는 칭찬 대신 시계 안내가 이어짐
+    A.sound.ding(); ui.msg = { lines: r.praise, say: r.say, kind: "good" }; live(r.praise.join(" "));
     if (r.awaitTimer) { renderCook(); return; }
     afterDone();
   }
@@ -431,7 +452,7 @@
       w.appendChild(h("p", { class: "hintline", text: pv ? T("previewDone") : T("stamped") }));
       if (!pv && !A.store.isOk()) w.appendChild(h("p", { class: "hintline", text: "⚠️ " + T("storageFail") }));
       w.appendChild(h("h2", { class: "prompt", text: T("summary") }));
-      w.appendChild(h("ol", { class: "summary" }, S.summary().map(function (x) { return h("li", {}, [sp("em", x.emoji, true), sp("", x.text)]); })));
+      w.appendChild(h("ol", { class: "summary" }, S.summary().map(function (x) { return h("li", { "data-say": Sc.clean(x.say != null ? x.say : x.text) }, [sp("em", x.emoji, true), sp("", x.text)]); })));
       if (pv) w.appendChild(h("div", { class: "btn-bar" }, [h("button", { type: "button", class: "btn btn-xl btn-primary", id: "btnBackForm", onclick: function () { A.go("#/foodedit"); } }, [sp("", "↩️", true), sp("", T("backToForm"))])]));
       else if (qfull) w.appendChild(h("div", { class: "btn-bar" }, [   // 칸을 모두 채웠으면 보상 화면으로
         h("button", { type: "button", class: "btn btn-xl btn-ok", id: "btnReward", onclick: function () { A.go("#/reward"); } }, [sp("", qinfo(qr.after).emoji, true), sp("", T("questGet"))]),
@@ -440,7 +461,9 @@
         h("button", { type: "button", class: "btn btn-xl btn-primary", id: "btnToSelect", onclick: function () { A.go("#/select"); } }, [sp("", "🏠", true), sp("", T("toSelect"))]),
         h("button", { type: "button", class: "btn btn-xl", id: "btnToRecord", onclick: function () { A.go("#/record"); } }, [sp("", "📄", true), sp("", T("toRecord"))])]));
     }
-    show(w, { phase: 4, hint: null, speech: pr.join(" "), focus: fin ? w.querySelector("#btnReward, #btnToSelect, #btnBackForm") : w.querySelector("#btnStamp"), noScroll: fin, noSpeak: fin, say: true });
+    var dsg = Sc.doneSegs(S, qr ? { gain: qgain, full: qfull, after: qr.after, n: qr.n } : null);   // 칭찬, 완성 문구, (별이 채워졌으면) 요리판 안내
+    if (ui.stamped && !pv) dsg.push({ k: "st", t: Sc.v("stamped") });
+    show(w, { phase: 4, hint: null, segs: dsg, autoText: Sc.join([dsg[0].t, dsg[1].t]), readKey: "done:" + r.id, screen: "done", focus: fin ? w.querySelector("#btnReward, #btnToSelect, #btnBackForm") : w.querySelector("#btnStamp"), noScroll: fin, noSpeak: fin && !help(), say: true });
     if (!ui.fx) { ui.fx = true; confetti(); A.sound.ding(); }
   }
 
@@ -466,7 +489,7 @@
     w.appendChild(h("div", { class: "btn-bar noprint" }, [
       h("button", { type: "button", class: "btn btn-xl btn-primary", id: "btnPrint", onclick: function () { window.print(); } }, [sp("", "🖨️", true), sp("", T("print"))]),
       h("button", { type: "button", class: "btn btn-xl", onclick: function () { A.go("#/select"); } }, [sp("", "↩️", true), sp("", T("back"))])]));
-    show(w, { noSpeak: true });
+    show(w, { noSpeak: true, say: true });
   }
 
   /* ---------- 선생님 설정 ---------- */
@@ -476,7 +499,7 @@
     var sec = h("section"); sec.appendChild(h("h2", { text: T("t_difficulty") }));
     var ch = h("div", { class: "choice", role: "group" });
     ["easy", "normal", "challenge"].forEach(function (k) {
-      ch.appendChild(h("button", { type: "button", class: "btn", "data-diff": k, "aria-pressed": s.difficulty === k ? "true" : "false", onclick: function () { A.store.setSetting("difficulty", k); teacher(); document.querySelector('[data-diff="' + k + '"]').focus(); } },
+      ch.appendChild(h("button", { type: "button", class: "btn", "data-diff": k, "aria-pressed": s.difficulty === k ? "true" : "false", onclick: function () { A.store.setSetting("difficulty", k); ui.applySettings(); teacher(); document.querySelector('[data-diff="' + k + '"]').focus(); } },
         [sp("", (s.difficulty === k ? "✅ " : "") + D.difficulty[k].label), sp("desc", D.difficulty[k].desc)]));
     });
     sec.appendChild(ch); w.appendChild(sec);
@@ -487,15 +510,22 @@
       sec2.appendChild(h("label", { class: "chk" }, [cb, sp("", T(p[1]))]));
     });
     w.appendChild(sec2);
-    // 글 읽기 도움 (난이도와 따로, 기본 꺼짐)
+    // 글 읽기 도움: 자동(쉬움이면 켜짐) / 켬 / 끔. 선생님이 고른 켬·끔이 항상 먼저
     var secH = h("section", { id: "helpSec" }), hs = A.speech.status();
     secH.appendChild(h("h2", { text: T("t_readHelp") }));
-    var cbh = h("input", { type: "checkbox", id: "cb_readHelp" }); cbh.checked = !!s.readHelp;
-    cbh.addEventListener("change", function () { A.store.setSetting("readHelp", cbh.checked); ui.applySettings(); teacher(); var c = document.getElementById("cb_readHelp"); if (c) c.focus(); });
-    secH.appendChild(h("label", { class: "chk" }, [cbh, sp("", T("t_readHelp"))]));
+    var hm = s.readHelpMode, hch = h("div", { class: "choice", role: "group", "aria-label": T("t_readHelp") });
+    [["auto", "t_helpAuto", "t_helpAutoDesc"], ["on", "t_helpOn", "t_helpOnDesc"], ["off", "t_helpOff", "t_helpOffDesc"]].forEach(function (p) {
+      hch.appendChild(h("button", { type: "button", class: "btn", "data-help": p[0], "aria-pressed": hm === p[0] ? "true" : "false", onclick: function () {
+        A.store.setSetting("readHelpMode", p[0]); ui.applySettings(); teacher(); var c = document.querySelector('[data-help="' + p[0] + '"]'); if (c) c.focus(); } },
+        [sp("", (hm === p[0] ? "✅ " : "") + T(p[1])), sp("desc", T(p[2]))]));
+    });
+    secH.appendChild(hch);
+    var why = hm === "auto" ? T("t_helpWhyAuto", { d: D.difficulty[s.difficulty].label }) : hm === "on" ? T("t_helpWhyOn") : T("t_helpWhyOff");
+    secH.appendChild(h("p", { class: "voice-state " + (s.readHelp ? "ok" : "bad2"), id: "helpNow", "data-now": s.readHelp ? "on" : "off", text: T("t_helpNow") + ": " + (s.readHelp ? T("t_helpNowOn") : T("t_helpNowOff")) + " " + why }));
     secH.appendChild(h("p", { class: "desc", text: T("t_readHelpNote") }));
     secH.appendChild(h("p", { class: "desc", text: T("t_readHelpAuto") }));
     secH.appendChild(h("p", { class: "voice-state" + (hs === "ready" ? " ok" : " bad"), id: "helpVoice", "data-status": hs, text: hs === "ready" ? T("t_readHelpOk") : T("t_readHelpBad") }));
+    secH.appendChild(h("button", { type: "button", class: "btn btn-primary", id: "btnAudit", onclick: function () { A.go("#/audit"); } }, [sp("", "🔍", true), sp("", T("t_auditOpen"))]));
     w.appendChild(secH);
     var sec3 = h("section"), vs = A.speech.status();
     sec3.appendChild(h("h2", { text: T("t_voiceStatus") }));

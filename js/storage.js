@@ -2,7 +2,7 @@
 (function () {
   var A = window.CookApp, P = "cookclass.v1.";
   var DEF = { sound: true, autoRead: true, fontSize: "normal", difficulty: "easy", reducedMotion: false, oneTapPrep: false, dragEnabled: false, challengeHelp: true,
-    questOn: true, questCount: 3, rewardEmoji: "🎁", rewardText: "", readHelp: false };   // 나의 요리판(켬, 칸 수 2~6, 보상 그림·문구), 글 읽기 도움(기본 꺼짐)
+    questOn: true, questCount: 3, rewardEmoji: "🎁", rewardText: "", readHelpMode: "auto" };   // 나의 요리판(켬, 칸 수 2~6, 보상 그림·문구), 글 읽기 도움(자동/켬/끔, 기본 자동)
   var mem = {}, ok = true;
   function get(k) { try { var v = window.localStorage.getItem(P + k); return v === null ? (mem[k] === undefined ? null : mem[k]) : v; } catch (e) { ok = false; return mem[k] === undefined ? null : mem[k]; } }
   function set(k, v) { mem[k] = v; try { window.localStorage.setItem(P + k, v); } catch (e) { ok = false; } }
@@ -20,7 +20,10 @@
     isOk: function () { try { window.localStorage.setItem(P + "_t", "1"); window.localStorage.removeItem(P + "_t"); return ok; } catch (e) { ok = false; return false; } },
     settings: function () { var s = json("settings", {}), r = {}; for (var k in DEF) r[k] = s[k] === undefined ? DEF[k] : s[k];
       if (["easy", "normal", "challenge"].indexOf(r.difficulty) < 0) r.difficulty = "easy"; if (r.fontSize !== "large") r.fontSize = "normal";
-      var qc = Math.floor(Number(r.questCount)); r.questCount = qc >= 2 && qc <= 6 ? qc : 3; r.questOn = r.questOn !== false; r.readHelp = r.readHelp === true;
+      var qc = Math.floor(Number(r.questCount)); r.questCount = qc >= 2 && qc <= 6 ? qc : 3; r.questOn = r.questOn !== false; // 글 읽기 도움: "auto"(쉬움이면 켜짐, 보통·도전이면 꺼짐) / "on" / "off". 선생님이 직접 고른 켬·끔이 항상 먼저.
+      // 예전 저장값(readHelp: true/false 한 개): true -> "on", false 또는 없음 -> "auto" (예전의 false는 기본값이었을 가능성이 커서 명시적 끔으로 보지 않음)
+      var hm = s.readHelpMode; if (hm !== "auto" && hm !== "on" && hm !== "off") hm = s.readHelp === true ? "on" : "auto";
+      r.readHelpMode = hm; r.readHelp = hm === "on" ? true : hm === "off" ? false : r.difficulty === "easy";   // readHelp: 지금 실제로 적용되는 값(저장하지 않음)
       r.rewardEmoji = S.cleanEmoji(r.rewardEmoji) || "🎁"; r.rewardText = S.cleanRewardText(r.rewardText); return r; },
     // 보상 그림: 이모지(그림 글자)만, 8자 이내. 아니면 빈 글자
     cleanEmoji: function (v) { var R = A.Rules; if (typeof v !== "string") return ""; var t = v.replace(/\s+/g, ""); if (!t || !R || Array.from(t).length > R.LIMITS.emoji || !R.isEmojiStr(t)) return ""; return t; },
@@ -33,7 +36,7 @@
     addQuest: function (n) { var q = S.quest(), before = Math.min(q.done, n); if (q.done < n) { q.done++; set("quest", JSON.stringify(q)); } return { before: before, after: Math.min(q.done, n), n: n }; },
     markQuestIntro: function () { var q = S.quest(); if (!q.intro) { q.intro = true; set("quest", JSON.stringify(q)); } },
     resetQuest: function () { set("quest", JSON.stringify({ done: 0, intro: false })); },
-    setSetting: function (k, v) { var s = S.settings(); s[k] = v; set("settings", JSON.stringify(s)); },
+    setSetting: function (k, v) { var s = S.settings(); s[k] = v; delete s.readHelp; set("settings", JSON.stringify(s)); },   // readHelp는 계산값이라 저장하지 않고 readHelpMode만 저장
     name: function () { var n = get("name"); return n ? String(n).slice(0, 10) : ""; },
     setName: function (n) { n = String(n || "").replace(/[<>]/g, "").trim().slice(0, 10); if (n) set("name", n); else del("name"); },
     stamps: function () { var o = json("stamps", {}); return o; },
